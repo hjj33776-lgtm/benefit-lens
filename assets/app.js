@@ -1,33 +1,27 @@
-/* 혜택돋보기 — 판정 엔진
-   원칙: 입력값은 이 브라우저 안에서만 계산한다. 저장·전송·쿠키 없음. */
+/* 혜택돋보기 — 판정 엔진 v2
+   원칙: 입력값은 이 브라우저 안에서만 계산한다. 저장·전송·쿠키 없음.
+   현금(통장 입금) / 감면 / 바우처 / 자산형성 / 융자 / 훈련을 섞지 않는다. */
 (function () {
   "use strict";
 
   var D = window.BENEFIT_DATA;
   var P = D.programs;
 
-  var won = function (n) { return n.toLocaleString("ko-KR"); };
+  var won = function (n) { return Math.round(n).toLocaleString("ko-KR"); };
   var man = function (n) { return Math.round(n / 10000); };
 
   /* ── 입력 상태 ───────────────────────────────────────────── */
-  var S = {
-    type: "worker",
-    age: 32,
-    income: 250,        // 가구 월소득 합계(세전, 만원)
-    household: "single", // single | couple | family | oneparent
-    size: 1,
-    region: "metro",     // metro | nonmetro
-    child: ""            // "" | infant | toddler | kid | teen | adult
-  };
+  var DEFAULT = { type: "worker", age: 32, income: 250, household: "single", size: 1, region: "metro", child: "", kids: 1 };
+  var S = Object.assign({}, DEFAULT);
 
   var INCOME_STEPS = [
-    { v: 80, label: "100만 미만" },
-    { v: 150, label: "100~200" },
-    { v: 250, label: "200~300" },
-    { v: 350, label: "300~400" },
-    { v: 450, label: "400~500" },
-    { v: 600, label: "500~700" },
-    { v: 800, label: "700 이상" }
+    { v: 80, label: "100만 미만", desc: "월 80만 가정" },
+    { v: 150, label: "100~199만", desc: "월 150만 가정" },
+    { v: 250, label: "200~299만", desc: "월 250만 가정" },
+    { v: 350, label: "300~399만", desc: "월 350만 가정" },
+    { v: 450, label: "400~499만", desc: "월 450만 가정" },
+    { v: 600, label: "500~699만", desc: "월 600만 가정" },
+    { v: 850, label: "700만 이상", desc: "월 850만 가정" }
   ];
   var HOUSEHOLDS = [
     { v: "single", label: "1인 가구", size: 1 },
@@ -36,157 +30,183 @@
     { v: "oneparent", label: "한부모", size: 2 }
   ];
   var CHILDREN = [
-    { v: "infant", label: "영아(0~2세)" },
-    { v: "toddler", label: "유아(3~6세)" },
-    { v: "kid", label: "초등(7~12세)" },
-    { v: "teen", label: "중·고등(13~18세)" },
-    { v: "adult", label: "성인(19세 이상)" }
+    { v: "a0", label: "0세", num: 0 },
+    { v: "a1", label: "1세", num: 1 },
+    { v: "a2", label: "2세", num: 2 },
+    { v: "a35", label: "3~5세", num: 4 },
+    { v: "a68", label: "6~8세", num: 7 },
+    { v: "a912", label: "9~12세", num: 10 },
+    { v: "a1318", label: "13~18세", num: 15 }
   ];
+  var KIDS = [{ v: 1, label: "1명" }, { v: 2, label: "2명" }, { v: 3, label: "3명 이상" }];
+
+  function childNum() {
+    var f = CHILDREN.filter(function (x) { return x.v === S.child; })[0];
+    return f ? f.num : 0;
+  }
 
   function calc() {
-    var size = Math.min(6, Math.max(1, S.size));
+    var size = Math.min(7, Math.max(1, S.size));
     var median = D.median[size];
     var monthly = S.income * 10000;
-    var pct = monthly / median * 100;
     return {
       size: size,
       median: median,
       monthly: monthly,
       annual: monthly * 12,
-      pct: pct,
+      pct: monthly / median * 100,
       youth: S.age >= 19 && S.age <= 34,
       hasChild: S.household === "family" || S.household === "oneparent",
+      childNum: childNum(),
+      kids: S.kids,
       couple: S.household === "couple" || S.household === "family"
     };
   }
 
-  /* 근로·자녀장려금 가구유형: 1인=단독, 그 외 홑벌이(배우자 소득 0 가정) */
+  /* 근로장려금 가구유형: 1인=단독, 그 외 홑벌이(배우자 소득 0 가정) */
   function eitcTier() {
-    if (S.household === "single" && !S.child) return { key: "단독", ceiling: 2200, max: 1650000, plateau: [400, 900] };
-    return { key: "홑벌이", ceiling: 3200, max: 2850000, plateau: [700, 1400] };
+    if (S.household === "single" && !S.child) return { key: "단독", ceiling: 2200, max: 1650000, from: 400, to: 900 };
+    return { key: "홑벌이", ceiling: 3200, max: 2850000, from: 700, to: 1400 };
   }
 
-  /* ── 입력만으로 판정할 수 없는 핵심 조건(심사·공고 확인) ── */
+  /* ── 입력만으로 판정할 수 없는 핵심 조건 ── */
   var GATES = {
-    "eitc": function () { return ["가구원 전체 재산 2.4억원 미만"]; },
+    "eitc": function () { return ["가구원 전체 재산 2.4억원 미만", "배우자 소득(맞벌이 여부)"]; },
     "ctc": function () { return ["가구원 전체 재산 2.4억원 미만"]; },
-    "durunuri": function (c) { return c.size > 1 ? ["사업장 10인 미만", "직전 1년 가입 이력 없음(본인 소득 기준 필요)"] : ["사업장 10인 미만", "직전 1년 가입 이력 없음"]; },
-    "living-loan": function (c) { return ["용도별 사유 발생", "신용보증 심사"].concat(c.size > 1 ? ["본인 소득 기준(가구 합계로 입력)"] : []); },
-    "naeil-card": function () { return ["소속 기업 규모·재학 여부"]; },
+    "durunuri": function () { return ["사업장 10인 미만", "직전 1년 가입 이력 없음", "재산·종합소득 제외 기준"]; },
+    "living-loan": function () { return ["용도별 사유 발생", "신용보증 심사"]; },
+    "naeil-card": function () { return ["소속 기업 규모·재학 여부", "사업기간·연매출"]; },
     "yellow-umbrella": function () { return ["업종 제한", "사업소득금액 구간"]; },
     "sbiz-fund": function () { return ["보증기관·은행 심사", "분기 예산 잔여"]; },
-    "youth-future": function () { return ["가구 중위 200% 이하(가구 구성 전체 소득)", "금융소득종합과세 이력"]; },
+    "youth-future": function () { return ["가구 중위 200% 이하(가구 전체 소득)", "금융소득종합과세 이력", "우대형 요건(중소기업 재직·매출)"]; },
     "youth-savings": function () { return ["소득인정액(재산 환산)", "근로활동 지속"]; },
-    "kua": function () { return ["재산 4억원(청년 5억원) 이하", "최근 2년 취업경험 100일", "구직급여 수급 이력"]; },
+    "kua": function (c) {
+      var g = ["재산 4억원(청년 5억원) 이하", "최근 2년 취업경험 100일", "구직급여 수급 이력", "실제 미취업 상태"];
+      if (c.monthly / 10000 > 153.8543) g.push("본인 월소득 153만 8,543원 초과 시 참여 불가");
+      return g;
+    },
     "youth-rent": function () { return ["원가구 소득·재산", "무주택·임대차 요건"]; },
-    "youth-job": function (c) { return ["기업의 사전 참여 신청", "취업애로청년 요건"].concat(S.region === "nonmetro" ? [] : ["수도권은 청년 직접 지원 없음(기업 지원)" ]); },
+    "youth-job": function () { return ["기업의 참여 신청", "취업애로청년 요건(수도권)"]; },
     "basic-pension": function () { return ["소득인정액(재산 환산)", "직역연금 수급 여부"]; },
     "senior-job": function () { return ["기초연금 수급 여부", "수행기관 모집 상황"]; },
     "parent-benefit": function () { return ["자녀의 정확한 개월 수", "어린이집 이용 여부"]; },
     "child-allowance": function () { return S.region === "nonmetro" ? ["지자체 추가금 시행 여부"] : []; },
-    "first-meet": function () { return ["출생순위(첫째·둘째)"].concat(S.child === "infant" ? [] : ["2024년 이후 출생아"]);
-    },
+    "first-meet": function () { return ["출생순위(첫째·둘째)", "이미 지급받았는지"]; },
     "single-parent": function () { return ["소득인정액(재산 환산)", "한부모가족증명 요건"]; },
-    "culture-card": function () { return ["수급·차상위 자격"]; },
-    "basic-livelihood": function () { return ["소득인정액(재산 환산)", "재산·차량 기준"]; }
+    "culture-card": function () { return ["수급·차상위 자격", "지역 예산 잔여"]; },
+    "basic-livelihood": function () { return ["소득인정액(재산 환산)", "부양의무자 고소득·고재산"]; }
   };
 
-  /* ── 항목별 금액(연 환산) ─────────────────────────────── */
+  /* ── 항목별 금액 ─────────────────────────────────────── */
   function amountOf(prog, c) {
     var id = prog.id;
+    var out = function (main, sub, unit, value, sumCash) {
+      return { main: main, sub: sub, unit: unit, value: value, sum: !!sumCash };
+    };
     if (id === "eitc") {
       var t = eitcTier();
-      return {
-        main: "최대 " + man(t.max) + "만원",
-        sub: t.key + " 가구 · 소득 " + won(t.ceiling) + "만원 미만",
-        cash: t.max, fixed: false
-      };
+      var inc = c.annual / 10000;
+      var inPlateau = inc >= t.from && inc <= t.to;
+      return out("최대 " + man(t.max) + "만원",
+        t.key + " 가구 · " + (inPlateau ? "최대 지급구간" : "소득구간에 따라 감소(합계 미포함)"),
+        "연", t.max, inPlateau);
     }
     if (id === "ctc") {
-      return { main: "자녀 1인당 최대 100만원", sub: "최소 50만원 ~ 최대 100만원", cash: 1000000, fixed: false };
+      var v = 1000000 * c.kids;
+      return out("자녀 1인당 최대 100만원", c.kids === 1 ? "1명 기준 연 최대 100만원" : c.kids + "명 기준 연 최대 " + man(v) + "만원", "연", v, true);
     }
     if (id === "durunuri") {
-      return { main: "보험료 80%", sub: "근로자 몫 월 최대 103,960원", cash: 1247520, fixed: false };
+      return out("보험료 80%", "근로자 몫 월 103,960원 · 사업주 108,560원", "월", 103960, false);
     }
     if (id === "living-loan") {
-      return { main: "최대 2,000만원", sub: "연 1.5% · 1년 거치 3~4년", cash: 0, fixed: false };
+      return out("최대 2,000만원", "연 1.5% · 1년 거치 3~4년", "최대", 20000000, false);
     }
     if (id === "naeil-card") {
-      return { main: "300만원 (+200만원)", sub: "5년 · 본인부담 15~55%", cash: 0, fixed: false };
+      return out("300만원 (+200만원)", "5년 · 본인부담 15~55%", "최대", 3000000, false);
     }
     if (id === "yellow-umbrella") {
-      return { main: "소득공제 600만원", sub: "사업소득 4,000만원 이하 기준", cash: 0, fixed: false };
+      return out("소득공제 600만원", "사업소득 4,000만원 이하 기준", "연", 6000000, false);
     }
     if (id === "sbiz-fund") {
-      return { main: "연 7,000만원", sub: "4분기 연 4.72% · 5년", cash: 0, fixed: false };
+      return out("연 7,000만원", "4분기 연 4.72% · 5년", "최대", 70000000, false);
     }
     if (id === "youth-future") {
-      return { main: "기여금 최대 216만원", sub: "3년 납입 1,800만원 + 비과세", cash: 720000, fixed: false };
+      return out("기여금 6% = 108만원", "우대형 12%면 216만원 · 3년 납입 1,800만원", "3년", 1080000, false);
     }
     if (id === "youth-savings") {
-      return { main: "3년 1,440만원", sub: "정부 월 30만원 + 본인 저축", cash: 3600000, fixed: true };
+      return out("정부지원 1,080만원", "3년 만기 1,440만원(본인 저축 360만원 포함)", "3년", 10800000, false);
     }
     if (id === "kua") {
-      return { main: "월 60만원 × 6개월", sub: "부양가족 1인당 월 10만원 추가", cash: 3600000, fixed: true };
+      return out("월 60만원 × 6개월", "총 360만원 · 미취업 요건 충족 시", "6개월", 3600000, false);
     }
     if (id === "youth-rent") {
-      return { main: "월 20만원 × 24개월", sub: "생애 1회 · 최대 480만원", cash: 2400000, fixed: true };
+      return out("월 20만원 × 24개월", "생애 1회 · 최대 480만원", "연", 2400000, true);
     }
     if (id === "youth-job") {
       if (S.region === "nonmetro") {
-        return { main: "청년 최대 720만원", sub: "비수도권 근속인센티브(2년) · 기업 별도 720만원", cash: 3600000, fixed: false };
+        return out("청년 최대 720만원", "비수도권 근속인센티브(2년) · 기업 별도 720만원", "2년", 7200000, false);
       }
-      return { main: "기업 최대 720만원", sub: "수도권은 청년 직접 지원 없음", cash: 0, fixed: false };
+      return out("기업 최대 720만원", "수도권은 청년 직접 지원 없음(기업 지원)", "1년", 0, false);
     }
     if (id === "basic-pension") {
-      return { main: "월 34만 9,700원", sub: "부부가구 최대 55만 9,520원", cash: 4196400, fixed: true };
+      return out("월 34만 9,700원", "부부가구 최대 55만 9,520원", "연", 4196400, true);
     }
     if (id === "senior-job") {
-      return { main: "월 29만원", sub: "공익활동 월 30시간 · 11개월 (사회서비스형 월 76.1만원)", cash: 3190000, fixed: false };
+      return out("월 29만원", "공익활동 월 30시간·11개월 / 사회서비스형 월 76.1만원", "연", 3190000, true);
     }
     if (id === "parent-benefit") {
-      return { main: "월 100만원", sub: "0세 기준 · 1세는 월 50만원", cash: 12000000, fixed: false };
+      if (c.childNum === 1) return out("월 50만원", "1세 기준 · 연 600만원", "연", 6000000, true);
+      return out("월 100만원", "0세 기준 · 연 1,200만원 (1세는 월 50만원)", "연", 12000000, true);
     }
     if (id === "child-allowance") {
       var add = S.region === "nonmetro" ? 5000 : 0;
-      return { main: "월 " + won(100000 + add) + "원", sub: S.region === "nonmetro" ? "비수도권 +5,000원 반영" : "지역 추가금 별도", cash: (100000 + add) * 12, fixed: true };
+      var m = (100000 + add) * c.kids;
+      return out("월 " + won(100000 + add) + "원", (S.region === "nonmetro" ? "비수도권 +5,000원 반영" : "지역 추가금 별도") + (c.kids > 1 ? " · " + c.kids + "명 기준 월 " + won(m) + "원" : ""), "연", m * 12, true);
     }
     if (id === "first-meet") {
-      return { main: "200만원", sub: "둘째 이상 300만원 · 1회", cash: 2000000, fixed: true };
+      return out("첫째 200만원", "둘째 이상 300만원 · 1회 · 바우처", "1회", 2000000, false);
     }
     if (id === "single-parent") {
-      return { main: "월 23만원", sub: "자녀 1인당 · 연 276만원", cash: 2760000, fixed: true };
+      var sp = 230000 * c.kids;
+      return out("월 23만원", "자녀 1인당" + (c.kids > 1 ? " · " + c.kids + "명 월 " + won(sp) + "원" : " · 연 276만원"), "연", sp * 12, true);
     }
     if (id === "culture-card") {
-      return { main: "연 15만원", sub: "+생애주기 1만원", cash: 150000, fixed: true };
+      return out("연 15만원", "+생애주기 1만원 · 바우처", "연", 150000, false);
     }
     if (id === "basic-livelihood") {
-      var v = Math.round(D.median[c.size] * 0.32);
-      return { main: "월 " + won(v) + "원", sub: c.size + "인 가구 선정기준(최대 지급액)", cash: v * 12, fixed: false };
+      var bl = Math.round(D.median[c.size] * 0.32);
+      return out("월 " + won(bl) + "원", c.size + "인 가구 선정기준(차액 지급)", "월", bl, false);
     }
-    return { main: prog.amountText, sub: "", cash: 0, fixed: false };
+    return out(prog.amountText, "", "연", 0, false);
   }
 
-  /* ── 판정 ─────────────────────────────────────────────── */
   var TYPE_NAME = { worker: "직장인", free: "프리랜서·1인사업자", small: "소상공인·자영업", youth: "청년", senior: "시니어·돌봄가구" };
 
+  /* ── 판정 ─────────────────────────────────────────────── */
   function judge(prog, c) {
-    var res = { prog: prog, amt: null, status: "ok", reason: "", gaps: [] };
+    var res = { prog: prog, amt: null, status: "ok", reason: "", gaps: [], conditional: false };
 
-    /* 연령 */
     if (prog.ageMin != null && S.age < prog.ageMin) { res.status = "out"; res.reason = "만 " + prog.ageMin + "세 이상 대상"; return res; }
-    if (prog.ageMax != null && S.age > prog.ageMax) { res.status = "out"; res.reason = "만 " + prog.ageMax + "세 이하 대상"; return res; }
-
-    /* 자녀 */
+    if (prog.ageMax != null && S.age > prog.ageMax) { res.status = "out"; res.reason = "만 " + prog.ageMax + "세 이하 대상(병역 이행 시 최대 6년 차감)"; return res; }
     if (prog.needChild && !c.hasChild) { res.status = "out"; res.reason = "자녀가 있는 가구 대상"; return res; }
-    if (prog.newborn && c.hasChild && S.child !== "infant") { res.status = "out"; res.reason = "2024년 이후 출생아 대상"; return res; }
-    if (prog.childAgeMax && c.hasChild) {
-      var map = { infant: 0, toddler: 3, kid: 7, teen: 13, adult: 19 };
-      if (map[S.child] >= prog.childAgeMax) { res.status = "out"; res.reason = "자녀 나이 기준 초과"; return res; }
-    }
     if (prog.singleParent && S.household !== "oneparent") { res.status = "out"; res.reason = "한부모·조손가구 대상"; return res; }
+    if (prog.childMax != null && c.hasChild) {
+      if (c.childNum >= prog.childMax) {
+        res.status = "out";
+        res.reason = "자녀 나이 기준 초과(만 " + prog.childMax + "세 미만 대상)";
+        return res;
+      }
+    }
 
-    /* 대상 유형 */
+    if (prog.pensionCap) {
+      var capP = (S.household === "couple" || S.household === "family") ? 3952000 : 2470000;
+      if (c.monthly > capP) {
+        res.status = "out";
+        res.reason = "가구 월소득 " + won(c.monthly / 10000) + "만원 > 선정기준액 " + won(capP / 10000) + "만원(재산 환산 전)";
+        return res;
+      }
+    }
+
     var applies = prog.types.indexOf(S.type) >= 0 || (prog.youthOnly && c.youth);
     if (!applies) {
       res.status = "out";
@@ -194,13 +214,18 @@
       return res;
     }
 
-    /* 소득 */
     var basis = prog.incomeBasis;
     if (basis === "householdAnnual") {
       var ceil = prog.id === "ctc" ? 7000 : eitcTier().ceiling;
       var inc = c.annual / 10000;
-      if (inc >= ceil) { res.status = "out"; res.reason = "가구 연소득 " + won(Math.round(inc)) + "만원 ≥ 기준 " + won(ceil) + "만원"; return res; }
+      var dualDone = false;
+      /* 부부·자녀 가구는 배우자 소득에 따라 맞벌이 기준(4,400만원)이 적용될 수 있다 */
+      if (prog.id === "eitc" && S.household !== "single" && inc >= ceil && inc < 4400) {
+        ceil = 4400; dualDone = true;
+      }
+      if (inc >= ceil) { res.status = "out"; res.reason = "가구 연소득 " + won(inc) + "만원 ≥ 기준 " + won(ceil) + "만원"; return res; }
       if (inc > ceil * 0.85) res.near = true;
+      res.dualNote = dualDone;
     } else if (basis === "median") {
       var lim = prog.medianMax;
       if (prog.id === "kua" && c.youth && prog.youthMedianMax) lim = prog.youthMedianMax;
@@ -211,16 +236,26 @@
       if (c.annual > prog.incomeMax) { res.status = "out"; res.reason = "연소득 " + won(man(c.annual)) + "만원 > 기준 " + won(man(prog.incomeMax)) + "만원"; return res; }
     } else if (basis === "personalMonthly") {
       var cap = prog.id === "durunuri" ? 270 : 268;
-      var monthlyMan = c.monthly / 10000;
-      if (monthlyMan >= cap) { res.status = "out"; res.reason = "월 소득 " + won(Math.round(monthlyMan)) + "만원 ≥ 기준 " + cap + "만원"; return res; }
+      var mm = c.monthly / 10000;
+      if (mm >= cap) { res.status = "out"; res.reason = "월 소득 " + won(mm) + "만원 ≥ 기준 " + cap + "만원"; return res; }
     }
 
-    /* 유형(왜 나왔는지) */
     res.viaYouth = !!prog.youthOnly && c.youth && prog.types.indexOf(S.type) < 0;
 
+    /* 상호 배제·조건부 */
+    var poor = c.pct <= 32;
+    if (prog.id === "senior-job" && poor) {
+      res.conditional = true;
+      res.gaps = ["생계급여 수급 중이면 참여 제한"];
+    }
+    if (prog.id === "kua" && poor) {
+      res.gaps = ["생계급여 수급 중이면 참여 불가", "실제 미취업 상태"];
+    }
+
     res.amt = amountOf(prog, c);
-    var fresh = function (x) { return x; };
-    res.gaps = fresh((GATES[prog.id] || function () { return []; })(c));
+    var gate = (GATES[prog.id] || function () { return []; })(c);
+    if (res.dualNote) gate = gate.concat(["배우자 소득이 300만원 이상이면 맞벌이 기준(4,400만원) 적용"]);
+    res.gaps = (res.gaps || []).concat(gate);
     if (res.gaps.length) res.status = "check";
     if (res.near) res.status = "near";
     return res;
@@ -228,28 +263,16 @@
 
   function run() {
     var c = calc();
-    var out = [];
-    var bl = P.filter(function (x) { return x.id === "basic-livelihood"; })[0];
-    var blr = judge(bl, c);
-    P.forEach(function (prog) {
-      var r = judge(prog, c);
-      /* 생계급여 수급자는 국민취업지원제도 참여 불가 */
-      if (prog.id === "kua" && r.status !== "out" && blr.status !== "out" && c.pct <= 32) {
-        r.status = "out";
-        r.reason = "생계급여 수급자는 참여할 수 없음";
-      }
-      out.push(r);
-    });
-    return { c: c, list: out };
+    return { c: c, list: P.map(function (prog) { return judge(prog, c); }) };
   }
 
-  /* ── 렌더 ─────────────────────────────────────────────── */
-  var el = function (tag, cls, html) {
+  /* ── 렌더 유틸 ─────────────────────────────────────────── */
+  function el(tag, cls, html) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (html != null) n.innerHTML = html;
     return n;
-  };
+  }
 
   function chipRow(host, items, cur, onPick, cls) {
     host.innerHTML = "";
@@ -258,7 +281,7 @@
       b.type = "button";
       b.className = "pick" + (cls ? " " + cls : "") + (it.v === cur ? " on" : "");
       b.setAttribute("aria-pressed", it.v === cur ? "true" : "false");
-      b.innerHTML = '<b>' + it.label + "</b>" + (it.desc ? "<i>" + it.desc + "</i>" : "");
+      b.innerHTML = "<b>" + it.label + "</b>" + (it.desc ? "<i>" + it.desc + "</i>" : "");
       b.addEventListener("click", function () { onPick(it.v); });
       host.appendChild(b);
     });
@@ -274,8 +297,10 @@
       renderInputs(); render();
     }, "type");
 
+    var inc = document.getElementById("income");
+    inc.value = S.income;
     chipRow(document.getElementById("pick-income"), INCOME_STEPS.map(function (s) {
-      return { v: s.v, label: s.label };
+      return { v: s.v, label: s.label, desc: s.desc };
     }), S.income, function (v) { S.income = v; renderInputs(); render(); });
 
     chipRow(document.getElementById("pick-house"), HOUSEHOLDS.map(function (h) {
@@ -285,9 +310,8 @@
       var h = HOUSEHOLDS.filter(function (x) { return x.v === v; })[0];
       S.size = h.size;
       if (v !== "family" && v !== "oneparent") S.child = "";
-      if ((v === "family" || v === "oneparent") && !S.child) S.child = "kid";
-      syncHouse();
-      renderInputs(); render();
+      if ((v === "family" || v === "oneparent") && !S.child) S.child = "a35";
+      syncHouse(); renderInputs(); render();
     });
 
     chipRow(document.getElementById("pick-region"), [
@@ -300,6 +324,9 @@
       chipRow(document.getElementById("pick-child"), CHILDREN.map(function (x) {
         return { v: x.v, label: x.label };
       }), S.child, function (v) { S.child = v; renderInputs(); render(); });
+      chipRow(document.getElementById("pick-kids"), KIDS.map(function (k) {
+        return { v: k.v, label: k.label };
+      }), S.kids, function (v) { S.kids = v; renderInputs(); render(); });
     }
     syncHouse();
   }
@@ -310,110 +337,146 @@
   }
   function syncHouse() {
     var sel = document.getElementById("size");
+    var h = HOUSEHOLDS.filter(function (x) { return x.v === S.household; })[0];
+    var min = h ? h.size : 1;
+    Array.prototype.forEach.call(sel.options, function (o) {
+      o.disabled = parseInt(o.value, 10) < min;
+    });
+    if (S.size < min) S.size = min;
     sel.value = String(S.size);
   }
 
   var FILTER = "all";
+  function matchFilter(r, k) {
+    if (k === "dv") return r.prog.bucket === "discount" || r.prog.bucket === "voucher";
+    return r.prog.bucket === k;
+  }
   function statusChip(st) {
     if (st === "check") return '<span class="st check">확인 필요</span>';
     if (st === "near") return '<span class="st near">경계</span>';
-    return '<span class="st ok">조건 충족</span>';
+    return '<span class="st ok">입력 기준 충족</span>';
+  }
+  function applyChip(p) {
+    var a = D.applyState[p.apply];
+    return '<span class="ap ' + a.tone + '">' + a.label + "</span>";
   }
 
-  function cardHTML(r, c) {
+  function cardHTML(r) {
     var p = r.prog, a = r.amt;
-    var kind = D.kinds[p.kind];
+    var b = D.buckets[p.bucket];
     var gaps = r.gaps.length ? '<p class="gaps"><b>공고·심사로 확인할 것</b> ' + r.gaps.join(" · ") + "</p>" : "";
     var conds = p.conditions.map(function (x) { return "<li>" + x + "</li>"; }).join("");
+    var basisTxt = {
+      householdAnnual: "가구 연 총소득 기준",
+      median: "가구 중위소득 " + (p.id === "kua" ? (calc().youth ? "120% (청년)" : "60%") : "%") + " 기준",
+      personalAnnual: calc().size > 1 ? "본인 연소득 기준(가구 합계로 추정)" : "본인 연소득 기준",
+      personalMonthly: calc().size > 1 ? "본인 월소득 기준(가구 합계로 추정)" : "본인 월소득 기준",
+      none: "소득 기준 없음"
+    }[p.incomeBasis] || "";
     return '' +
-      '<li class="card" data-kind="' + p.kind + '">' +
+      '<li class="card" data-bucket="' + p.bucket + '">' +
         '<div class="card-top">' +
-          '<div class="card-name"><b>' + p.name + '</b><span>' + p.org + "</span></div>" +
-          '<span class="kind ' + kind.tone + '">' + kind.label + "</span>" +
+          '<div class="card-name"><b>' + p.name + '</b><span>' + p.org + " · " + basisTxt + "</span></div>" +
+          '<span class="kind ' + b.tone + '">' + b.label + "</span>" +
         "</div>" +
-        '<p class="card-amt">' + a.main + (a.sub ? '<small>' + a.sub + "</small>" : "") + "</p>" +
+        '<p class="card-amt">' + a.main + (a.sub ? "<small>" + a.sub + "</small>" : "") + "</p>" +
+        '<div class="card-state">' + applyChip(p) + statusChip(r.status) +
+          (r.viaYouth ? '<span class="via">청년 연령이라 함께 판독</span>' : "") +
+          (r.conditional ? '<span class="via">수급 중이면 제한</span>' : "") +
+        "</div>" +
         '<div class="card-rows">' +
           "<div><dt>신청 시기</dt><dd>" + p.deadlineText + "</dd></div>" +
           '<div><dt>신청처</dt><dd><a href="' + p.applyUrl + '" target="_blank" rel="noopener">' + p.applyLabel + " ↗</a></dd></div>" +
-          "<div><dt>출처 확인일</dt><dd>" + D.checked + "</dd></div>" +
-        "</div>" +
-        '<div class="card-state">' + statusChip(r.status) +
-          (r.viaYouth ? '<span class="via">청년 연령이라 함께 판독</span>' : "") +
         "</div>" +
         gaps +
         '<details class="card-more"><summary>판정 근거·조건 ' + p.conditions.length + "개</summary>" +
           "<ul>" + conds + "</ul>" +
           '<p class="src">출처 <a href="' + p.source.url + '" target="_blank" rel="noopener">' + p.source.label + "</a>" +
-          (p.source2 ? ' · <a href="' + p.source2.url + '" target="_blank" rel="noopener">' + p.source2.label + "</a>" : "") + "</p>" +
+          (p.source2 ? ' · <a href="' + p.source2.url + '" target="_blank" rel="noopener">' + p.source2.label + "</a>" : "") +
+          " · 확인일 " + D.checked + "</p>" +
           (p.note ? '<p class="note">' + p.note + "</p>" : "") +
         "</details>" +
       "</li>";
+  }
+
+  function isSummed(r) {
+    return r.prog.bucket === "cash" && r.amt.sum && !r.conditional && r.prog.apply !== "closed";
+  }
+
+  function bucketSummary(live) {
+    var groups = [
+      { key: "cash", label: "현금" },
+      { key: "cond", label: "조건부·합계 제외" },
+      { key: "discount", label: "감면" },
+      { key: "voucher", label: "바우처" },
+      { key: "asset", label: "자산형성" },
+      { key: "loan", label: "융자" },
+      { key: "training", label: "훈련" }
+    ];
+    return groups.map(function (g) {
+      var items = live.filter(function (r) {
+        if (g.key === "cond") return r.prog.bucket === "cash" && !isSummed(r);
+        if (g.key === "cash") return isSummed(r);
+        return r.prog.bucket === g.key;
+      });
+      if (!items.length) return "";
+      var top = items.slice().sort(function (a, b) { return b.amt.value - a.amt.value; })[0];
+      return "<li><b>" + g.label + "</b> " + items.length + "건<span>" + top.amt.main + "</span></li>";
+    }).join("");
   }
 
   function render() {
     var res = run();
     var c = res.c;
     var list = res.list;
-
-    /* 판정 요약 */
     var live = list.filter(function (r) { return r.status !== "out"; });
     var out = list.filter(function (r) { return r.status === "out"; });
-    var fixed = live.reduce(function (s, r) { return s + (r.amt.fixed ? r.amt.cash : 0); }, 0);
-    var max = live.reduce(function (s, r) { return s + r.amt.cash; }, 0);
 
-    var vmax = document.getElementById("v-max");
-    vmax.innerHTML = man(max) > 0
-      ? "연 <em>" + won(man(max)) + "만원</em>"
-      : "현금 항목 없음";
-    document.getElementById("v-sub").innerHTML = man(max) > 0
-      ? "이 중 <b>" + won(man(fixed)) + "만원</b>은 금액이 정해진 항목, 나머지는 소득·심사에 따라 달라집니다."
-      : "선택하신 조건에서는 현금성 항목이 없습니다. 아래 융자·훈련 항목을 확인하세요.";
+    var cashItems = live.filter(isSummed);
+    var cashYear = cashItems.reduce(function (s, r) { return s + r.amt.value; }, 0);
 
-    var counts = { cash: 0, voucher: 0, loan: 0, training: 0, saving: 0 };
-    live.forEach(function (r) { counts[r.prog.kind]++; });
-    document.getElementById("v-stats").innerHTML =
-      "<div><dt>판독 항목</dt><dd>" + live.length + "건<small>전체 " + list.length + "건 중</small></dd></div>" +
-      "<div><dt>현금성</dt><dd>" + (counts.cash + counts.saving) + "건<small>현금·자산형성</small></dd></div>" +
-      "<div><dt>감면·바우처</dt><dd>" + (counts.voucher + counts.training) + "건<small>보험료·훈련·문화</small></dd></div>";
+    document.getElementById("v-max").innerHTML = cashYear > 0
+      ? "연 <em>" + won(man(cashYear)) + "만원</em>"
+      : "현금 지원 없음";
+    document.getElementById("v-sub").innerHTML = cashYear > 0
+      ? "입력 기준을 충족한 <b>" + live.length + "건</b> 중 통장에 들어오는 현금 " + cashItems.length +
+        "건의 연 환산 최대치입니다. 감면·바우처·자산형성·융자는 아래에 따로 표시합니다."
+      : "이 조건에서는 바로 받는 현금이 없습니다. 감면·바우처·자산형성 항목을 확인하세요.";
 
-    var top = live.slice().sort(function (a, b) { return b.amt.cash - a.amt.cash; })[0];
-    var soon = live.filter(function (r) { return r.prog.deadlineState === "upcoming" || r.prog.deadlineState === "closing" || r.prog.deadlineState === "seasonal"; });
+    var soon = live.filter(function (r) { return r.prog.apply === "upcoming" || r.prog.apply === "closing" || r.prog.apply === "seasonal"; });
+    var nowCnt = live.filter(function (r) { return r.prog.apply === "now"; });
+    var closed = list.filter(function (r) { return r.prog.apply === "closed" && r.status !== "out"; });
     document.getElementById("v-note").innerHTML =
-      (top && top.amt.cash > 0 ? "가장 큰 항목은 <b>" + top.prog.name + "</b>(" + top.amt.main + "). " : "") +
-      (soon.length ? "신청 시기가 정해진 항목이 " + soon.length + "건 있습니다." : "대부분 상시 신청 항목입니다.");
+      "지금 신청 <b>" + nowCnt.length + "</b>건 · 차기 모집 <b>" + soon.length + "</b>건" +
+      (closed.length ? " · 2026 접수 종료 <b>" + closed.length + "</b>건" : "") +
+      ". 합계는 제도별 최대액을 더한 값이라 실제 수령액·중복 수급과 다릅니다.";
 
-    /* 내 소득 위치 */
+    document.getElementById("v-buckets").innerHTML = bucketSummary(live);
+
     var pct = Math.min(250, Math.max(0, c.pct));
-    var bar = document.getElementById("median-bar");
-    bar.querySelector(".marker").style.left = (pct / 250 * 100) + "%";
-    document.getElementById("median-now").innerHTML = "가구 월소득 <b>" + won(S.income) + "만원</b> · 중위소득 <b>" + Math.round(c.pct) + "%</b> (" + c.size + "인 가구 기준 " + won(man(c.median)) + "만원)";
+    document.getElementById("median-bar").querySelector(".marker").style.left = (pct / 250 * 100) + "%";
+    document.getElementById("median-now").innerHTML = "가구 월소득 <b>" + won(S.income) + "만원</b> · 중위소득 <b>" +
+      Math.round(c.pct) + "%</b> (" + c.size + "인 가구 기준 " + won(man(c.median)) + "만원)";
 
-    /* 카드 */
     var host = document.getElementById("cards");
-    host.innerHTML = "";
     var shown = live.slice().sort(function (a, b) {
       var rank = { ok: 0, near: 1, check: 2 };
-      if (b.amt.cash !== a.amt.cash) return b.amt.cash - a.amt.cash;
+      if (b.amt.value !== a.amt.value) return b.amt.value - a.amt.value;
       return rank[a.status] - rank[b.status];
     });
-    if (FILTER !== "all") shown = shown.filter(function (r) { return r.prog.kind === FILTER; });
-    if (!shown.length) {
-      host.innerHTML = '<li class="empty">이 분류에 해당하는 항목이 없습니다. 위에서 다른 유형을 골라 보세요.</li>';
-    } else {
-      host.innerHTML = shown.map(function (r) { return cardHTML(r, c); }).join("");
-    }
+    if (FILTER !== "all") shown = shown.filter(function (r) { return matchFilter(r, FILTER); });
+    host.innerHTML = shown.length
+      ? shown.map(cardHTML).join("")
+      : '<li class="empty">이 분류에 해당하는 항목이 없습니다. 다른 유형을 골라 보세요.</li>';
 
-    /* 해당 없음 */
-    var exHost = document.getElementById("excluded");
     document.getElementById("excluded-count").textContent = out.length;
-    exHost.innerHTML = out.length ? out.map(function (r) {
+    document.getElementById("excluded").innerHTML = out.length ? out.map(function (r) {
       return "<li><b>" + r.prog.name + "</b><span>" + r.reason + "</span></li>";
-    }).join("") : "<li class=\"empty\">해당 없음으로 판정된 항목이 없습니다.</li>";
+    }).join("") : '<li class="empty">해당 없음으로 판정된 항목이 없습니다.</li>';
 
-    /* 필터 카운트 */
     document.querySelectorAll("[data-filter]").forEach(function (b) {
       var k = b.getAttribute("data-filter");
-      var n = k === "all" ? live.length : live.filter(function (r) { return r.prog.kind === k; }).length;
+      var n = k === "all" ? live.length : live.filter(function (r) { return matchFilter(r, k); }).length;
       b.querySelector("i").textContent = n;
     });
   }
@@ -435,9 +498,8 @@
     if (!host) return;
     var b = document.createElement("button");
     b.type = "button";
-    b.className = "linkbtn";
-    b.style.cssText = "background:none;border:0;padding:0;color:#FFC79B;font:inherit;text-decoration:underline;cursor:pointer";
     b.textContent = "이메일로 알려주기";
+    b.style.cssText = "background:none;border:0;padding:0;color:#FFC79B;font:inherit;text-decoration:underline;cursor:pointer";
     b.addEventListener("click", function () {
       window.location.href = "mailto:" + ["help", "pickteller.com"].join("@") + "?subject=" + encodeURIComponent("혜택돋보기 오류 신고");
     });
@@ -448,35 +510,57 @@
   function init() {
     renderSources();
     renderContact();
+
     var age = document.getElementById("age");
     age.addEventListener("input", function () {
       S.age = parseInt(age.value, 10);
       document.getElementById("age-out").textContent = "만 " + S.age + "세";
       render();
     });
+
+    var inc = document.getElementById("income");
+    inc.addEventListener("input", function () {
+      var v = parseInt(String(inc.value).replace(/[^0-9]/g, ""), 10);
+      if (!isNaN(v) && v >= 0 && v <= 3000) { S.income = v; render(); }
+    });
+    inc.addEventListener("change", function () {
+      var v = parseInt(String(inc.value).replace(/[^0-9]/g, ""), 10);
+      S.income = isNaN(v) ? DEFAULT.income : Math.min(3000, v);
+      renderInputs(); render();
+    });
+
     var size = document.getElementById("size");
     size.addEventListener("change", function () {
       S.size = parseInt(size.value, 10);
       render();
     });
+
     document.querySelectorAll("[data-filter]").forEach(function (b) {
       b.addEventListener("click", function () {
         FILTER = b.getAttribute("data-filter");
-        document.querySelectorAll("[data-filter]").forEach(function (x) { x.classList.toggle("on", x === b); });
+        document.querySelectorAll("[data-filter]").forEach(function (x) {
+          x.classList.toggle("on", x === b);
+          x.setAttribute("aria-pressed", x === b ? "true" : "false");
+        });
         render();
       });
     });
+
     document.getElementById("reset").addEventListener("click", function () {
-      S = { type: "worker", age: 32, income: 250, household: "single", size: 1, region: "metro", child: "" };
+      S = Object.assign({}, DEFAULT);
       FILTER = "all";
-      document.querySelectorAll("[data-filter]").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-filter") === "all"); });
+      document.querySelectorAll("[data-filter]").forEach(function (x) {
+        var on = x.getAttribute("data-filter") === "all";
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
       syncAge(); renderInputs(); render();
     });
+
     syncAge();
     renderInputs();
     render();
     document.body.classList.add("ready");
-    document.dispatchEvent(new CustomEvent("benefit:ready"));
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

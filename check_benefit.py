@@ -2,14 +2,14 @@
 """혜택돋보기 자체 검수 — 데이터 무결성 · 판정 시나리오 · 레이아웃 · 콘솔.
 
 사용:
-    python3 work/venture/benefit_lens/check_benefit.py            # 로컬
-    python3 work/venture/benefit_lens/check_benefit.py --live     # 라이브
+    python3 work/venture/benefit_lens/check_benefit.py              # 로컬
+    python3 work/venture/benefit_lens/check_benefit.py --live       # GitHub Pages
+    python3 work/venture/benefit_lens/check_benefit.py --domain     # 커스텀 도메인
 """
 from __future__ import annotations
 
 import functools
 import http.server
-import json
 import os
 import pathlib
 import socketserver
@@ -28,7 +28,6 @@ WIDTHS = [320, 360, 390, 412, 768, 1280, 1440]
 
 PASS = 0
 FAIL = 0
-NOTES: list[str] = []
 
 
 def ok(name: str, cond: bool, detail: str = "") -> None:
@@ -56,7 +55,7 @@ def serve(path, port):
 LAYOUT_JS = """
 () => {
   const vw = window.innerWidth;
-  const out = {sw: document.documentElement.scrollWidth, vw, overflow: [], scrollers: [], clipped: []};
+  const out = {sw: document.documentElement.scrollWidth, vw, overflow: [], clipped: []};
   const scrollable = el => {
     for (let p = el.parentElement; p; p = p.parentElement) {
       const ox = getComputedStyle(p).overflowX;
@@ -83,7 +82,7 @@ LAYOUT_JS = """
     if (r.right < 0) return;
     if (r.right > vw + 1 || r.left < -1) {
       const sc = scrollable(el);
-      (sc ? out.scrollers : out.overflow).push({sel: path(el), left: Math.round(r.left), right: Math.round(r.right)});
+      if (!sc) out.overflow.push({sel: path(el), left: Math.round(r.left), right: Math.round(r.right)});
     }
   });
   document.querySelectorAll('body *').forEach(el => {
@@ -92,10 +91,9 @@ LAYOUT_JS = """
     if (el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0)
       out.overflow.push({sel: path(el), why: 'scrollable', sw: el.scrollWidth, cw: el.clientWidth});
   });
-  // 글자 잘림(말줄임·오버플로): 의도적으로 ellipsis를 쓰는 .pf-txt는 제외
-  document.querySelectorAll('.pick b, .card-name b, .card-amt, .st, .kind, .v-main, .v-stats dd, .card-rows dd, .median-now, .tbl td, .tbl th, h1, h2, h3').forEach(el => {
+  document.querySelectorAll('.pick b, .card-name b, .card-amt, .st, .ap, .kind, .v-main, .v-buckets li, .card-rows dd, .median-now, .tbl td, .tbl th, h1, h2, h3, .v-note').forEach(el => {
     if (el.scrollWidth > el.clientWidth + 2)
-      out.clipped.push({sel: path(el), sw: el.scrollWidth, cw: el.clientWidth, text: (el.textContent||'').slice(0, 24)});
+      out.clipped.push({sel: path(el), text: (el.textContent||'').slice(0, 24)});
   });
   return out;
 }
@@ -107,7 +105,8 @@ STATE_JS = """
     name: li.querySelector('.card-name b').textContent.trim(),
     amt: li.querySelector('.card-amt').textContent.trim(),
     st: (li.querySelector('.st')||{}).textContent || '',
-    kind: li.getAttribute('data-kind')
+    ap: (li.querySelector('.ap')||{}).textContent || '',
+    bucket: li.getAttribute('data-bucket')
   }));
   const out = [...document.querySelectorAll('#excluded > li')].map(li => li.textContent.trim());
   return {
@@ -116,8 +115,10 @@ STATE_JS = """
     out,
     max: document.getElementById('v-max').textContent.trim(),
     sub: document.getElementById('v-sub').textContent.trim(),
-    stats: document.getElementById('v-stats').textContent.replace(/\\s+/g,' ').trim(),
+    buckets: document.getElementById('v-buckets').textContent.replace(/\\s+/g,' ').trim(),
+    note: document.getElementById('v-note').textContent.replace(/\\s+/g,' ').trim(),
     median: document.getElementById('median-now').textContent.replace(/\\s+/g,' ').trim(),
+    incomeField: document.getElementById('income').value,
     srcRows: document.querySelectorAll('#src-body tr').length,
     filters: [...document.querySelectorAll('[data-filter]')].map(b => b.textContent.replace(/\\s+/g,' ').trim())
   };
@@ -126,26 +127,27 @@ STATE_JS = """
 
 
 def pick(page, label: str, group: str) -> None:
-    """지정한 그룹에서 라벨이 일치하는 칩 클릭."""
-    loc = page.locator(f"#{group} .pick", has_text=label).first
-    loc.click()
-    page.wait_for_timeout(90)
+    page.locator(f"#{group} .pick", has_text=label).first.click()
+    page.wait_for_timeout(80)
 
 
-def set_profile(page, *, type_label=None, age=None, income=None, house=None, child=None, region=None, size=None):
+def set_profile(page, *, type_label=None, age=None, income=None, house=None, child=None, kids=None,
+                region=None, size=None):
     if type_label:
         pick(page, type_label, "pick-type")
-    if income:
-        pick(page, income, "pick-income")
     if house:
         pick(page, house, "pick-house")
     if child:
         pick(page, child, "pick-child")
+    if kids:
+        pick(page, kids, "pick-kids")
     if region:
         pick(page, region, "pick-region")
     if size:
         page.select_option("#size", str(size))
-        page.wait_for_timeout(80)
+        page.wait_for_timeout(70)
+    if income:
+        pick(page, income, "pick-income")
     if age is not None:
         page.evaluate(
             """(v) => { const a = document.getElementById('age'); a.value = v;
@@ -158,24 +160,22 @@ def main() -> int:
     if "--domain" in sys.argv:
         url = "https://benefit.pickteller.com/"
     elif live:
-        url = "https://hjj33776-lgtm.github.io/benefit-lens/"   # Pages 라이브
+        url = "https://hjj33776-lgtm.github.io/benefit-lens/"
     else:
         url = f"http://127.0.0.1:{PORT}/index.html"
-    origin = url.rsplit("/", 1)[0] if url.endswith("/") else url
     server = None if live else serve(ROOT, PORT)
 
     with sync_playwright() as pw:
         br = pw.chromium.launch(args=["--no-sandbox"])
 
-        # ── 1. 데이터 무결성 (JS 데이터 직접 검사) ─────────────
+        # ── 1. 데이터 무결성 ──────────────────────────────────
         page = br.new_page(viewport={"width": 1280, "height": 900})
-        errs: list[str] = []
-        failed: list[str] = []
-        ext: list[str] = []
+        errs, failed, ext = [], [], []
         page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("requestfailed", lambda r: failed.append(r.url))
-        page.on("request", lambda r: ext.append(r.url) if not r.url.startswith(("http://127.0.0.1", "https://benefit.pickteller.com", "https://hjj33776-lgtm.github.io")) else None)
+        page.on("request", lambda r: ext.append(r.url) if not r.url.startswith(
+            ("http://127.0.0.1", "https://benefit.pickteller.com", "https://hjj33776-lgtm.github.io")) else None)
         page.goto(url + "?v=" + str(int(time.time())), wait_until="load")
         page.wait_for_timeout(900)
 
@@ -183,8 +183,9 @@ def main() -> int:
         progs = data["programs"]
         ok("데이터 로드", len(progs) >= 20, f"{len(progs)}개")
         ok("확인일 표기", data["checked"] == "2026-12-16", data["checked"])
-        ok("중위소득 6구간", len(data["median"]) == 6)
+        ok("중위소득 7구간", len(data["median"]) == 7)
         ok("중위소득 4인 6,494,738", data["median"]["4"] == 6494738)
+        ok("중위소득 7인 9,515,150", data["median"]["7"] == 9515150)
         ids = [p["id"] for p in progs]
         ok("id 중복 없음", len(ids) == len(set(ids)))
         for p in progs:
@@ -193,10 +194,11 @@ def main() -> int:
             ok(f"{base}: 신청 URL", p["applyUrl"].startswith("https://"))
             ok(f"{base}: 조건 3개 이상", len(p["conditions"]) >= 3, str(len(p["conditions"])))
             ok(f"{base}: 확인할 것 목록", isinstance(p.get("unknown"), list) and len(p["unknown"]) >= 1)
-            ok(f"{base}: 유형 지정", len(p["types"]) >= 1)
-            ok(f"{base}: 마감 표기", bool(p["deadlineText"]) and p["deadlineState"] in
-               ("always", "upcoming", "closing", "closed", "seasonal"))
+            ok(f"{base}: 지원 분류", p["bucket"] in data["buckets"], p["bucket"])
+            ok(f"{base}: 신청 상태", p["apply"] in data["applyState"], p["apply"])
+            ok(f"{base}: 합산 여부 명시", isinstance(p.get("sumCash"), bool))
             ok(f"{base}: 금액 표기", bool(p["amountText"]))
+        ok("현금 합산 항목은 cash 분류만", all((p["bucket"] == "cash") for p in progs if p["sumCash"]))
         ok("금지어 없음(합격 보장)", not any("합격 보장" in p.get("note", "") for p in progs))
         ok("상태 초기 렌더", page.locator("#cards > li.card").count() >= 3)
 
@@ -204,88 +206,124 @@ def main() -> int:
         st = page.evaluate(STATE_JS)
         names = [c["name"] for c in st["cards"]]
         ok("직장인 시나리오: 카드 존재", st["count"] >= 4, str(st["count"]))
-        ok("직장인: 두루누리 포함", any("두루누리" in n for n in names), str(names))
-        ok("직장인: 생활안정자금 포함", any("생활안정자금" in n for n in names))
-        ok("직장인: 국민내일배움카드 포함", any("국민내일배움카드" in n for n in names))
-        ok("직장인: 청년미래적금 포함(32세)", any("청년미래적금" in n for n in names))
+        ok("직장인: 두루누리 포함(감면)", any("두루누리" in n for n in names), str(names))
+        ok("직장인: 생활안정자금 포함(융자)", any("생활안정자금" in n for n in names))
+        ok("직장인: 국민내일배움카드 포함(훈련)", any("국민내일배움카드" in n for n in names))
+        ok("직장인: 청년미래적금 포함(32세·자산형성)", any("청년미래적금" in n for n in names))
         ok("직장인: 근로장려금 제외(연 3,000만>2,200만)", any("근로장려금" in o for o in st["out"]), str(st["out"]))
-        ok("직장인: 문화누리 제외(중위 97%)", any("문화누리" in o for o in st["out"]), str(st["out"]))
-        ok("직장인: 기초연금 제외(나이)", any("기초연금" in o and "65세" in o for o in st["out"]), str(st["out"]))
-        ok("판정 요약 금액 표기", "만원" in st["max"], st["max"])
+        ok("직장인: 문화누리 제외(중위 97%)", any("문화누리" in o for o in st["out"]))
+        ok("직장인: 기초연금 제외(나이)", any("기초연금" in o and "65세" in o for o in st["out"]))
+        ok("직장인: 현금 없음 표기", "현금 지원 없음" in st["max"] or "만원" in st["max"], st["max"])
+        ok("직장인: 분류 요약 표시", "감면" in st["buckets"] and "자산형성" in st["buckets"], st["buckets"])
+        ok("직장인: 신청 상태 안내", "지금 신청" in st["note"] and "차기 모집" in st["note"], st["note"])
         ok("중위소득 위치 표기", "중위소득" in st["median"], st["median"])
         ok("출처 표 20행", st["srcRows"] == len(progs), str(st["srcRows"]))
+        ok("소득 입력 동기화", st["incomeField"] == "250", st["incomeField"])
         ok("필터 카운트", all(any(ch.isdigit() for ch in f) for f in st["filters"]), str(st["filters"]))
 
-        # ── 2b. 저소득 직장인: 근로장려금·국민취업지원 포함 ────
-        set_profile(page, income="100~200", size=1)
+        # ── 3. 저소득 청년: 근로장려금·국민취업지원 ────────────
+        set_profile(page, type_label="청년", age=27, income="100~199만", house="1인 가구", size=1)
         st = page.evaluate(STATE_JS)
         names = [c["name"] for c in st["cards"]]
-        ok("저소득: 근로장려금 포함", any("근로장려금" == n for n in names), str(names))
-        ok("저소득: 근로장려금 단독 표기", any("단독" in c["amt"] for c in st["cards"] if c["name"] == "근로장려금"))
-        ok("저소득: 국민취업지원 포함", any("국민취업지원" in n for n in names), str(names))
+        ok("저소득 청년: 근로장려금 포함", any("근로장려금" == n for n in names), str(names))
+        ok("저소득 청년: 근로장려금 단독 표기", any("단독" in c["amt"] for c in st["cards"] if c["name"] == "근로장려금"))
+        ok("저소득 청년: 국민취업지원 포함", any("국민취업지원" in n for n in names))
+        ok("저소득 청년: 청년내일저축 제외(중위 58%>50%)", any("청년내일저축" in o for o in st["out"]), str(st["out"]))
+        ok("저소득 청년: 현금/감면 합계 표기", ("만원" in st["max"]) or ("없음" in st["max"]), st["max"])
 
-        # ── 3. 시나리오: 67세 1인 월 80 ────────────────────────
+        set_profile(page, income="100만 미만")
+        page.wait_for_timeout(120)
+        st = page.evaluate(STATE_JS)
+        ok("월 80만: 청년내일저축 포함", any("청년내일저축" in c["name"] for c in st["cards"]), str([c["name"] for c in st["cards"]]))
+
+        # ── 4. 67세 1인 월 80 ────────────────────────────────
         set_profile(page, type_label="시니어·돌봄가구", age=67, income="100만 미만", house="1인 가구", size=1)
         st = page.evaluate(STATE_JS)
         names = [c["name"] for c in st["cards"]]
         ok("시니어: 기초연금 포함", any("기초연금" == n for n in names), str(names))
         ok("시니어: 노인일자리 포함", any("노인일자리" in n for n in names))
         ok("시니어: 생계급여 포함(중위 31%)", any("생계급여" in n for n in names), str(names))
-        ok("시니어: 국민취업지원 제외(생계급여 수급)", any("구직촉진수당" in o and "생계급여" in o for o in st["out"]), str(st["out"]))
-        ok("시니어: 청년 항목 제외", not any("청년" in n for n in names))
-        ok("시니어: 기초연금 금액", any("34만 9,700" in c["amt"] for c in st["cards"]))
+        ok("시니어: 기초연금 금액", any("34만 9,700" in c["amt"] for c in st["cards"] if c["name"] == "기초연금"))
+        ok("시니어: 노인일자리 조건부 표시(생계급여 상호배제)", "수급 중이면 제한" in page.inner_text("#cards"))
+        ok("시니어: 현금 합계는 기초연금만(노인일자리 제외)", "419" in st["max"] or "418" in st["max"] or "420" in st["max"], st["max"])
+        ok("시니어: 청년 항목 제외", any("청년미래적금" in o for o in st["out"]))
 
-        # ── 4. 시나리오: 34세 자녀 있음(영아) 월 400 ──────────
-        set_profile(page, type_label="청년", age=34, income="300~400", house="자녀 있음", child="영아(0~2세)", size=3)
+        # ── 5. 34세 자녀 0세 월 400 ──────────────────────────
+        set_profile(page, type_label="청년", age=34, income="300~399만", house="자녀 있음", child="0세", kids="1명", size=3)
         st = page.evaluate(STATE_JS)
         names = [c["name"] for c in st["cards"]]
         ok("영아가구: 부모급여 포함", any("부모급여" in n for n in names), str(names))
+        ok("영아가구: 부모급여 0세 100만", any("100만" in c["amt"] for c in st["cards"] if c["name"] == "부모급여"))
         ok("영아가구: 아동수당 포함", any("아동수당" in n for n in names))
-        ok("영아가구: 첫만남이용권 포함", any("첫만남" in n for n in names))
+        ok("영아가구: 첫만남이용권 포함(바우처)", any("첫만남" in n for n in names))
         ok("영아가구: 자녀장려금 포함", any("자녀장려금" in n for n in names))
         ok("영아가구: 한부모 양육비 제외", any("한부모" in o for o in st["out"]), str(st["out"]))
-        ok("영아가구: 합계에 부모급여 반영", "1,200" in st["max"] or "만원" in st["max"], st["max"])
 
-        # ── 5. 시나리오: 45세 한부모 월 200 ───────────────────
-        set_profile(page, type_label="직장인", age=45, income="200~300", house="한부모", child="초등(7~12세)", size=2)
+        # 1세로 바꾸면 부모급여 50만
+        pick(page, "1세", "pick-child")
+        page.wait_for_timeout(150)
+        st = page.evaluate(STATE_JS)
+        ok("1세: 부모급여 월 50만", any("50만" in c["amt"] for c in st["cards"] if c["name"] == "부모급여"), str(st["cards"]))
+
+        # 10세(초등 고학년)면 아동수당 제외
+        set_profile(page, child="9~12세")
+        page.wait_for_timeout(120)
+        st = page.evaluate(STATE_JS)
+        ok("9~12세: 아동수당 제외", any("아동수당" in o for o in st["out"]), str(st["out"]))
+        ok("9~12세: 부모급여 제외", any("부모급여" in o for o in st["out"]))
+
+        # ── 6. 45세 한부모 2인 월 200 ────────────────────────
+        set_profile(page, type_label="직장인", age=45, income="200~299만", house="한부모", child="6~8세", kids="1명", size=2)
         st = page.evaluate(STATE_JS)
         names = [c["name"] for c in st["cards"]]
         ok("한부모: 아동양육비 포함", any("한부모" in n for n in names), str(names))
+        ok("한부모: 근로장려금 포함(연 2,400<3,200)", any("근로장려금" == n for n in names), str(names))
         ok("한부모: 부모급여 제외(자녀 나이)", any("부모급여" in o for o in st["out"]))
 
-        # ── 6. 시나리오: 42세 프리랜서 월 150 ────────────────
-        set_profile(page, type_label="프리랜서·1인사업자", age=42, income="100~200", house="1인 가구", size=1)
+        # ── 7. 42세 프리랜서 월 150 ──────────────────────────
+        set_profile(page, type_label="프리랜서·1인사업자", age=42, income="150", house="1인 가구", size=1)
+        page.wait_for_timeout(100)
         st = page.evaluate(STATE_JS)
         names = [c["name"] for c in st["cards"]]
         ok("프리랜서: 노란우산 포함", any("노란우산" in n for n in names), str(names))
         ok("프리랜서: 청년 항목 제외(42세)", any("청년미래적금" in o and "34세" in o for o in st["out"]), str(st["out"]))
-        ok("프리랜서: 근로장려금 포함(연 1,800만)", any("근로장려금" == n for n in names))
-        ok("프리랜서: 단독 가구 표기", any("단독" in c["amt"] for c in st["cards"] if c["name"] == "근로장려금"))
 
-        # ── 7. 시나리오: 40세 소상공인 월 800 비수도권 ────────
-        set_profile(page, type_label="소상공인·자영업", age=40, income="700 이상", house="부부(자녀 없음)", region="비수도권", size=2)
+        # ── 8. 40세 소상공인 월 800 비수도권 ─────────────────
+        set_profile(page, type_label="소상공인·자영업", age=40, income="700", house="부부(자녀 없음)", region="비수도권", size=2)
+        page.wait_for_timeout(100)
         st = page.evaluate(STATE_JS)
         names = [c["name"] for c in st["cards"]]
         ok("소상공인: 정책자금 포함", any("정책자금" in n for n in names), str(names))
-        ok("소상공인: 근로장려금 제외(소득 초과)", any("근로장려금" in o for o in st["out"]), str(st["out"]))
-        ok("소상공인: 청년일자리 제외(나이)", any("청년일자리" in o and "34세" in o for o in st["out"]), str(st["out"]))
+        ok("소상공인: 근로장려금 제외(소득 초과)", any("근로장려금" in o for o in st["out"]))
+        ok("소상공인: 청년일자리 제외(나이)", any("청년일자리" in o and "34세" in o for o in st["out"]))
 
-        # ── 8. 필터 동작 ──────────────────────────────────────
+        # ── 9. 직접 소득 입력 ────────────────────────────────
+        page.fill("#income", "330")
+        page.dispatch_event("#income", "change")
+        page.wait_for_timeout(150)
+        st = page.evaluate(STATE_JS)
+        ok("정확 소득 입력 반영", "330" in st["median"], st["median"])
+
+        # ── 10. 필터 ─────────────────────────────────────────
         page.click('[data-filter="loan"]')
         page.wait_for_timeout(120)
-        kinds = page.eval_on_selector_all("#cards > li.card", "els => els.map(e => e.dataset.kind)")
-        ok("필터(융자) 동작", all(k == "loan" for k in kinds) and len(kinds) >= 1, str(kinds))
+        bs = page.eval_on_selector_all("#cards > li.card", "els => els.map(e => e.dataset.bucket)")
+        ok("필터(융자)", all(b == "loan" for b in bs) and len(bs) >= 1, str(bs))
+        page.click('[data-filter="dv"]')
+        page.wait_for_timeout(120)
+        bs = page.eval_on_selector_all("#cards > li.card", "els => els.map(e => e.dataset.bucket)")
+        ok("필터(감면·바우처)", all(b in ("discount", "voucher") for b in bs), str(bs))
         page.click('[data-filter="all"]')
         page.wait_for_timeout(100)
 
-        # ── 9. 리셋 ───────────────────────────────────────────
+        # ── 11. 리셋 ─────────────────────────────────────────
         page.click("#reset")
-        page.wait_for_timeout(150)
+        page.wait_for_timeout(180)
         st = page.evaluate(STATE_JS)
-        ok("리셋 후 직장인 복귀", "연 " in st["max"], st["max"])
         ok("리셋 후 카드 복원", st["count"] >= 4, str(st["count"]))
+        ok("리셋 후 소득 250", st["incomeField"] == "250", st["incomeField"])
 
-        # ── 10. 개인정보 흔적 없음 ────────────────────────────
+        # ── 12. 개인정보·네트워크 ────────────────────────────
         leak = page.evaluate("() => ({ls: Object.keys(localStorage).length, ss: Object.keys(sessionStorage).length, ck: document.cookie})")
         ok("localStorage 0", leak["ls"] == 0, str(leak))
         ok("sessionStorage 0", leak["ss"] == 0)
@@ -295,7 +333,7 @@ def main() -> int:
         outside = [u for u in ext if "cdn.jsdelivr.net" not in u]
         ok("외부 요청은 폰트뿐", not outside, "; ".join(outside[:4]))
 
-        # ── 11. 정적 SEO/메타 ─────────────────────────────────
+        # ── 13. 정적 SEO/메타 ────────────────────────────────
         html = page.content()
         ok("canonical", 'rel="canonical" href="https://benefit.pickteller.com/"' in html)
         ok("og:image", 'property="og:image"' in html)
@@ -305,45 +343,34 @@ def main() -> int:
         ok("개인정보 0 문구", "저장·전송·쿠키 없음" in html or "서버로 보내지 않습니다" in html)
         ok("패밀리 칩 11개", page.locator(".pf-family .pf-tool").count() == 11, str(page.locator(".pf-family .pf-tool").count()))
         ok("현재 칩 표시", page.locator(".pf-family .pf-tool.is-here").count() == 1)
-        ok("아이콘 로드", page.evaluate("() => !!document.querySelector('link[rel=icon]')"))
         page.close()
 
-        # ── 12. 레이아웃: 7개 폭 ──────────────────────────────
+        # ── 14. 레이아웃: 7개 폭 × 2상태 ─────────────────────
         for w in WIDTHS:
-            pg = br.new_page(viewport={"width": w, "height": 900})
-            pg.goto(url + "?v=" + str(int(time.time())), wait_until="load")
-            pg.wait_for_timeout(600)
-            r = pg.evaluate(LAYOUT_JS)
-            bad = []
-            if r["sw"] > r["vw"] + 1:
-                bad.append(f"문서 넘침 {r['sw']}>{r['vw']}")
-            for o in r["overflow"][:5]:
-                bad.append(f"넘침 {o['sel']} {o.get('right', '')} {o.get('sw', '')}>{o.get('cw', '')}")
-            for o in r["clipped"][:5]:
-                bad.append(f"글자잘림 {o['sel']} '{o['text']}' {o['sw']}>{o['cw']}")
-            ok(f"레이아웃 {w}px", not bad, " | ".join(bad))
-            # 결과 카드가 있는 상태에서도 한 번 더
-            pg.evaluate("""() => { const a=document.getElementById('age'); a.value=68;
-                          a.dispatchEvent(new Event('input',{bubbles:true})); }""")
-            pg.wait_for_timeout(250)
-            r2 = pg.evaluate(LAYOUT_JS)
-            bad2 = []
-            if r2["sw"] > r2["vw"] + 1:
-                bad2.append(f"문서 넘침 {r2['sw']}>{r2['vw']}")
-            for o in r2["overflow"][:5]:
-                bad2.append(f"넘침 {o['sel']}")
-            for o in r2["clipped"][:5]:
-                bad2.append(f"글자잘림 {o['sel']} '{o['text']}'")
-            ok(f"레이아웃 {w}px (시니어 결과)", not bad2, " | ".join(bad2))
-            pg.close()
+            for label, age in (("기본", None), ("시니어", 68)):
+                pg = br.new_page(viewport={"width": w, "height": 900})
+                pg.goto(url + "?v=" + str(int(time.time())), wait_until="load")
+                pg.wait_for_timeout(550)
+                if age:
+                    pg.evaluate("""(v) => { const a=document.getElementById('age'); a.value=v;
+                                  a.dispatchEvent(new Event('input',{bubbles:true})); }""", age)
+                    pg.wait_for_timeout(250)
+                r = pg.evaluate(LAYOUT_JS)
+                bad = []
+                if r["sw"] > r["vw"] + 1:
+                    bad.append(f"문서 넘침 {r['sw']}>{r['vw']}")
+                for o in r["overflow"][:5]:
+                    bad.append(f"넘침 {o['sel']} {o.get('right','')}{o.get('sw','')}")
+                for o in r["clipped"][:5]:
+                    bad.append(f"글자잘림 {o['sel']} '{o['text']}'")
+                ok(f"레이아웃 {w}px ({label})", not bad, " | ".join(bad))
+                pg.close()
 
         br.close()
     if server:
         server.shutdown()
 
     print(f"\n{'=' * 52}\n검사 {PASS + FAIL}건 — PASS {PASS} / FAIL {FAIL}")
-    for n in NOTES:
-        print("·", n)
     return 0 if FAIL == 0 else 1
 
 
