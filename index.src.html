@@ -204,6 +204,7 @@
 
         <div class="panel-foot">
           <button class="btn ghost" type="button" id="reset">예시값으로 되돌리기</button>
+          <button class="btn ghost" type="button" id="share-btn">조건 링크 복사</button>
           <span class="privacy">입력값은 이 브라우저 안에서만 계산됩니다 · 저장·전송·쿠키 없음</span>
         </div>
       </form>
@@ -216,6 +217,10 @@
           <ul class="v-buckets" id="v-buckets"></ul>
           <p class="v-note" id="v-note"></p>
           <p class="v-fine">입력 기준 자가진단입니다. 실제 자격·금액은 신청 기관 심사로 정해지고, 항목끼리 중복 수령이 제한될 수 있습니다.</p>
+          <div class="v-actions">
+            <button class="btn primary sm" type="button" id="print-btn">요약 A4로 저장 (PDF)</button>
+            <span>항목·금액·신청처·서류를 한 장으로</span>
+          </div>
         </div>
 
         <div class="filters" role="group" aria-label="지원 유형 필터">
@@ -439,5 +444,6 @@
 
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
+  <div id="print-sheet" aria-hidden="true"></div>
 </body>
 </html>

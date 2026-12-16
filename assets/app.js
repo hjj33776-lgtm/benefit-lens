@@ -331,6 +331,28 @@
     syncHouse();
   }
 
+  function encodeState() {
+    var h = ["t=" + S.type, "a=" + S.age, "i=" + S.income, "h=" + S.household, "s=" + S.size,
+      "c=" + (S.child || ""), "k=" + S.kids, "r=" + S.region].join("&");
+    return "#" + h;
+  }
+  function readHash() {
+    if (!location.hash || location.hash.length < 4) return;
+    var q = {};
+    location.hash.slice(1).split("&").forEach(function (kv) {
+      var b = kv.split("=");
+      q[b[0]] = decodeURIComponent(b[1] || "");
+    });
+    if (q.t && D.types.some(function (x) { return x.id === q.t; })) S.type = q.t;
+    var a = parseInt(q.a, 10); if (a >= 15 && a <= 99) S.age = a;
+    var i = parseInt(q.i, 10); if (i >= 0 && i <= 3000) S.income = i;
+    if (HOUSEHOLDS.some(function (x) { return x.v === q.h; })) S.household = q.h;
+    var sz = parseInt(q.s, 10); if (sz >= 1 && sz <= 7) S.size = sz;
+    if (CHILDREN.some(function (x) { return x.v === q.c; })) S.child = q.c;
+    var k = parseInt(q.k, 10); if (k >= 1 && k <= 3) S.kids = k;
+    if (q.r === "metro" || q.r === "nonmetro") S.region = q.r;
+  }
+
   function syncAge() {
     document.getElementById("age").value = S.age;
     document.getElementById("age-out").textContent = "만 " + S.age + "세";
@@ -361,6 +383,17 @@
     return '<span class="ap ' + a.tone + '">' + a.label + "</span>";
   }
 
+  function dday(iso) {
+    if (!iso) return "";
+    var t = new Date(iso + "T23:59:59+09:00").getTime();
+    var now = Date.now();
+    var d = Math.ceil((t - now) / 86400000);
+    if (d < 0) return '<span class="dd past">마감 ' + Math.abs(d) + "일 지남</span>";
+    if (d === 0) return '<span class="dd hot">오늘 마감</span>';
+    if (d <= 14) return '<span class="dd hot">D-' + d + "</span>";
+    return '<span class="dd">D-' + d + "</span>";
+  }
+
   function cardHTML(r) {
     var p = r.prog, a = r.amt;
     var b = D.buckets[p.bucket];
@@ -380,7 +413,7 @@
           '<span class="kind ' + b.tone + '">' + b.label + "</span>" +
         "</div>" +
         '<p class="card-amt">' + a.main + (a.sub ? "<small>" + a.sub + "</small>" : "") + "</p>" +
-        '<div class="card-state">' + applyChip(p) + statusChip(r.status) +
+        '<div class="card-state">' + applyChip(p) + statusChip(r.status) + dday(p.closeDate) +
           (r.viaYouth ? '<span class="via">청년 연령이라 함께 판독</span>' : "") +
           (r.conditional ? '<span class="via">수급 중이면 제한</span>' : "") +
         "</div>" +
@@ -389,8 +422,11 @@
           '<div><dt>신청처</dt><dd><a href="' + p.applyUrl + '" target="_blank" rel="noopener">' + p.applyLabel + " ↗</a></dd></div>" +
         "</div>" +
         gaps +
-        '<details class="card-more"><summary>판정 근거·조건 ' + p.conditions.length + "개</summary>" +
+        '<details class="card-more"><summary>판정 근거·조건 ' + p.conditions.length + "개 · 필요 서류 " + p.docs.length + "개</summary>" +
           "<ul>" + conds + "</ul>" +
+          '<p class="docs-h"><b>챙길 서류</b> <span>기관 확인에 따라 달라질 수 있습니다</span></p>' +
+          '<ul class="docs">' + p.docs.map(function (d) { return "<li><span>" + d + "</span></li>"; }).join("") + "</ul>" +
+          (p.closeNote ? '<p class="src">신청 기간 · ' + p.closeNote + "</p>" : "") +
           '<p class="src">출처 <a href="' + p.source.url + '" target="_blank" rel="noopener">' + p.source.label + "</a>" +
           (p.source2 ? ' · <a href="' + p.source2.url + '" target="_blank" rel="noopener">' + p.source2.label + "</a>" : "") +
           " · 확인일 " + D.checked + "</p>" +
@@ -481,6 +517,50 @@
     });
   }
 
+  /* ── A4 요약(인쇄·PDF) ─────────────────────────────────── */
+  function renderPrint() {
+    var res = run(), c = res.c, list = res.list;
+    var live = list.filter(function (r) { return r.status !== "out"; });
+    var cashItems = live.filter(isSummed);
+    var cashYear = cashItems.reduce(function (s2, r) { return s2 + r.amt.value; }, 0);
+    var h = HOUSEHOLDS.filter(function (x) { return x.v === S.household; })[0];
+    var ch = CHILDREN.filter(function (x) { return x.v === S.child; })[0];
+
+    var head = '<div class="ps-head"><div><b>혜택돋보기</b><span>BENEFIT LENS · 판독 요약</span></div>' +
+      "<div class=\"ps-date\">" + new Date().toLocaleDateString("ko-KR") + " 출력</div></div>";
+
+    var inputs = '<p class="ps-inputs">대상 <b>' + TYPE_NAME[S.type] + "</b> · 만 <b>" + S.age + "세</b> · " +
+      h.label + (ch ? "(자녀 " + ch.label + " · " + S.kids + "명)" : "") + " · " + c.size + "인 가구 · 월소득 <b>" +
+      won(S.income) + "만원</b>(중위 " + Math.round(c.pct) + "%) · " + (S.region === "metro" ? "수도권" : "비수도권") + "</p>";
+
+    var total = '<div class="ps-total"><span>받을 수 있는 현금(연 환산·최대)</span><b>' +
+      (cashYear > 0 ? won(man(cashYear)) + "만원" : "없음") + "</b></div>";
+
+    var rows = live.filter(function (r) { return r.amt.value > 0; }).sort(function (a, b) { return b.amt.value - a.amt.value; }).map(function (r) {
+      var p = r.prog;
+      return "<tr><td><b>" + p.name + "</b><span>" + D.buckets[p.bucket].label + " · " + p.org + "</span></td>" +
+        "<td>" + r.amt.main + (r.amt.sub ? "<span>" + r.amt.sub + "</span>" : "") + "</td>" +
+        "<td>" + p.deadlineText + "</td>" +
+        "<td>" + p.applyLabel + "</td>" +
+        "<td>" + p.docs.map(function (d) { return "□ " + d; }).join("<br>") + "</td></tr>";
+    }).join("");
+
+    var rest = live.filter(function (r) { return r.prog.bucket !== "cash"; });
+
+    document.getElementById("print-sheet").innerHTML = head + inputs + total +
+      '<table class="ps-tbl"><thead><tr><th>지원 항목</th><th>금액</th><th>신청 시기</th><th>신청처</th><th>챙길 서류</th></tr></thead><tbody>' +
+      rows + "</tbody></table>" +
+      (rest.length ? '<p class="ps-note">감면·바우처·자산형성·융자·훈련 ' + rest.length + "건은 현금이 아니라 위 합계에 넣지 않았습니다.</p>" : "") +
+      (function () {
+        var cond = live.filter(function (r) { return r.prog.bucket === "cash" && !isSummed(r); });
+        if (!cond.length) return "";
+        return '<p class="ps-note">조건부·차액이라 합계에서 뺀 현금 항목: ' + cond.map(function (r) { return r.prog.name; }).join(", ") +
+          " — 위 표의 금액은 상한이며, 실제 수령은 심사·소득인정액에 따라 달라집니다.</p>";
+      })() +
+      '<p class="ps-note">이 요약은 입력 조건에 따른 사전 자가진단이며 공식 판정이 아닙니다. 최종 자격·금액은 신청 기관 심사로 정해지고, 항목끼리 중복 수령이 제한될 수 있습니다. 금액은 제도별 최대치입니다.</p>' +
+      '<p class="ps-src">출처: 정부24·복지로·국세청·고용24·근로복지공단·서민금융진흥원·보건복지부 등 1차 자료(확인일 ' + D.checked + ") · benefit.pickteller.com</p>";
+  }
+
   /* ── 출처 표 ───────────────────────────────────────────── */
   function renderSources() {
     var host = document.getElementById("src-body");
@@ -546,6 +626,17 @@
       });
     });
 
+    var pb = document.getElementById("print-btn");
+    if (pb) pb.addEventListener("click", function () { renderPrint(); window.print(); });
+
+    var sb = document.getElementById("share-btn");
+    if (sb) sb.addEventListener("click", function () {
+      var url = location.origin + location.pathname + encodeState();
+      var done = function () { sb.textContent = "링크 복사됨"; setTimeout(function () { sb.textContent = "조건 링크 복사"; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { window.prompt("아래 링크를 복사하세요", url); });
+      else window.prompt("아래 링크를 복사하세요", url);
+    });
+
     document.getElementById("reset").addEventListener("click", function () {
       S = Object.assign({}, DEFAULT);
       FILTER = "all";
@@ -557,6 +648,7 @@
       syncAge(); renderInputs(); render();
     });
 
+    readHash();
     syncAge();
     renderInputs();
     render();

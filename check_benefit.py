@@ -198,6 +198,8 @@ def main() -> int:
             ok(f"{base}: 신청 상태", p["apply"] in data["applyState"], p["apply"])
             ok(f"{base}: 합산 여부 명시", isinstance(p.get("sumCash"), bool))
             ok(f"{base}: 금액 표기", bool(p["amountText"]))
+            ok(f"{base}: 챙길 서류 2개 이상", isinstance(p.get("docs"), list) and len(p["docs"]) >= 2,
+               str(len(p.get("docs") or [])))
         ok("현금 합산 항목은 cash 분류만", all((p["bucket"] == "cash") for p in progs if p["sumCash"]))
         ok("금지어 없음(합격 보장)", not any("합격 보장" in p.get("note", "") for p in progs))
         ok("상태 초기 렌더", page.locator("#cards > li.card").count() >= 3)
@@ -303,6 +305,44 @@ def main() -> int:
         page.wait_for_timeout(150)
         st = page.evaluate(STATE_JS)
         ok("정확 소득 입력 반영", "330" in st["median"], st["median"])
+
+        # ── 9-2. 서류 체크리스트·D-day ───────────────────────
+        page.click('[data-filter="all"]')
+        page.wait_for_timeout(120)
+        docs_n = page.eval_on_selector_all("#cards .docs li", "els => els.length")
+        ok("카드 서류 체크리스트 렌더", docs_n >= 12, str(docs_n))
+        ok("서류 제목 노출", "챙길 서류" in page.evaluate("() => document.getElementById('cards').textContent"))
+        ok("D-day 표시", page.locator("#cards .dd").count() >= 1, str(page.locator("#cards .dd").count()))
+
+        # ── 9-3. A4 요약 ─────────────────────────────────────
+        page.click("#print-btn")
+        page.wait_for_timeout(400)
+        sheet = page.inner_text("#print-sheet")
+        ok("요약 시트 생성", "판독 요약" in sheet and "챙길 서류" in sheet, sheet[:60])
+        ok("요약에 현금 합계", "받을 수 있는 현금" in sheet)
+        ok("요약에 출처·확인일", "확인일 2026-12-16" in sheet)
+        ok("요약에 면책", "공식 판정이 아닙니다" in sheet)
+        ok("요약에 서류 체크박스", "□" in sheet)
+        page.emulate_media(media="print")
+        page.wait_for_timeout(200)
+        vis = page.evaluate("() => { const s=document.getElementById('print-sheet'); const rs=getComputedStyle(s); return {d: rs.display, w: s.getBoundingClientRect().width, hero: getComputedStyle(document.querySelector('.hero')).display}; }")
+        ok("인쇄 모드: 요약만 표시", vis["d"] == "block" and vis["hero"] == "none", str(vis))
+        ok("인쇄 폭 A4 이내", vis["w"] <= 760, str(vis["w"]))
+        ok("인쇄 넘침 없음", page.evaluate("() => document.getElementById('print-sheet').scrollWidth <= document.getElementById('print-sheet').clientWidth + 1"))
+        page.emulate_media(media="screen")
+        page.wait_for_timeout(150)
+        ok("화면 모드: 요약 숨김", page.evaluate("() => getComputedStyle(document.getElementById('print-sheet')).display") == "none")
+
+        # ── 9-4. 조건 링크(해시) ─────────────────────────────
+        page.goto(url + "#t=senior&a=67&i=80&h=single&s=1&c=&k=1&r=metro", wait_until="load")
+        page.wait_for_timeout(600)
+        st = page.evaluate(STATE_JS)
+        age_val = page.eval_on_selector("#age", "e => e.value")
+        ok("해시로 조건 복원(시니어 67세 80만)", age_val == "67" and any("기초연금" == c["name"] for c in st["cards"]),
+           age_val + " / " + str([c["name"] for c in st["cards"]]))
+        ok("링크 공유 버튼", page.locator("#share-btn").count() == 1)
+        page.goto(url, wait_until="load")
+        page.wait_for_timeout(600)
 
         # ── 10. 필터 ─────────────────────────────────────────
         page.click('[data-filter="loan"]')

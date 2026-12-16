@@ -61,8 +61,10 @@ window.BENEFIT_DATA = {
         "최대 지급구간: 단독 연 400~900만원, 홑벌이 700~1,400만원"
       ],
       unknown: ["가구원 전체 재산 2.4억원 미만", "배우자 소득 유무(맞벌이 여부)"],
+      docs: ["신분증", "본인 명의 계좌번호", "가족관계증명서(주민센터 신청 시)", "위임장(대리 신청 시)"],
       source: { label: "국세청 「2026년 근로·자녀장려금 제도안내」", url: "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?bbsId=1028&mi=2201&nttSn=1354576" },
       source2: { label: "국세청 보도자료(2026.9.1)", url: "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?bbsId=1028&mi=2201&nttSn=1354576" },
+      closeNote: "2027.5.1~5.31 정기신청(모집 기간은 국세청 공지 확인)",
       note: "표시 금액은 최대치입니다. 최대 지급구간을 벗어나면 금액이 줄고 소득 상한에 가까울수록 0원에 가까워집니다. 최대액·소득요건 확대(단독 180만·2,600만 / 홑벌이 310만·3,700만 / 맞벌이 360만·5,200만)는 2026년 12월 2일 국회 본회의를 통과해 2027년 귀속분부터 적용되고 2028년 5월 정기신청분에 반영됩니다(공포·부칙 확인 필요).",
       applyUrl: "https://www.hometax.go.kr/",
       applyLabel: "홈택스"
@@ -91,6 +93,7 @@ window.BENEFIT_DATA = {
         "연말정산 자녀세액공제를 받은 금액은 차감"
       ],
       unknown: ["가구원 전체 재산 2.4억원 미만", "자녀세액공제 수령액"],
+      docs: ["신분증", "본인 명의 계좌번호", "가족관계증명서(주민센터 신청 시)"],
       source: { label: "국세청 「2026년 근로·자녀장려금 제도안내」", url: "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?bbsId=1028&mi=2201&nttSn=1354576" },
       note: "최소 50만원에서 최대 100만원까지 소득 구간에 따라 차등 지급됩니다.",
       applyUrl: "https://www.hometax.go.kr/",
@@ -118,6 +121,7 @@ window.BENEFIT_DATA = {
         "사업주 본인 보험료는 제외"
       ],
       unknown: ["사업장 근로자 수 10인 미만", "직전 1년 가입 이력 없음"],
+      docs: ["사업자등록증 사본", "근로자 명부(성명·주민번호·보수)", "보험료 지원 신청서"],
       source: { label: "4대사회보험 정보연계센터 「두루누리 보험료 지원」", url: "https://www.4insure.or.kr/ptl/totalinfo/tab02/page01.html" },
       source2: { label: "보건복지부 「2026년 국민연금 보험료율 9.5%」", url: "https://www.mohw.go.kr/board.es?act=view&bid=0027&cg_code=&list_no=1488390&mid=a10503000000" },
       note: "상한 예시는 월보수 230만원 기준입니다(보수 상한 계산 방식은 공단 확인 필요). 2026년 국민연금 9.5%(사업주·근로자 각 4.75%), 고용보험 근로자 0.9%·사업주 1.15%로 계산하면 근로자 몫 월 103,960원·사업주 몫 월 108,560원입니다. 4대보험 정보연계센터 안내의 상한(203,320원)은 9% 요율 기준이라 2026년 요율로 다시 계산했습니다.",
@@ -146,6 +150,7 @@ window.BENEFIT_DATA = {
         "신용보증료 연 0.9% 별도"
       ],
       unknown: ["용도별 사유 발생", "신용보증 심사"],
+      docs: ["신분증", "재직증명서(3개월 이상)", "원천징수영수증·소득증빙", "용도 증빙(진단서·청첩장·사망진단서 등)", "통장 사본"],
       source: { label: "정부24 「근로자 생활안정자금 융자」", url: "https://www.gov.kr/portal/service/serviceInfo/B49000100006" },
       note: "융자이므로 받은 돈을 갚아야 합니다. 합계 한도 2,000만원이며 고용위기지역 등은 3,000만원까지 적용됩니다.",
       applyUrl: "https://www.comwel.or.kr/",
@@ -176,6 +181,7 @@ window.BENEFIT_DATA = {
         "훈련비의 15~55%는 본인 부담(취약계층은 면제·경감)"
       ],
       unknown: ["소속 기업 규모", "재학 여부", "사업기간·매출"],
+      docs: ["신분증", "재학증명서(재학생인 경우)"],
       source: { label: "고용24 「국민내일배움카드 발급안내」", url: "https://www.work24.go.kr/hr/h/a/1100/selectIssuGdun.do" },
       source2: { label: "국민내일배움카드 운영규정(고시 제2026-39호)", url: "https://law.go.kr/admRulInfoR.do?admRulSeq=2100000279150&chrClsCd=010201" },
       note: "기본 300만원을 다 쓰면 기간제·단시간·일용근로자, 기초생활수급자·차상위, 장애인, 한부모 등은 200만원을 추가로 받을 수 있습니다(총 500만원 한도).",
@@ -204,6 +210,7 @@ window.BENEFIT_DATA = {
         "공제금은 압류 금지, 연 단위 복리"
       ],
       unknown: ["업종 제한", "사업소득금액 구간"],
+      docs: ["사업자등록증 또는 사업소득 증빙", "신분증", "자동이체 계좌"],
       source: { label: "노란우산 「소득공제 안내」", url: "https://www.8899.or.kr/cmnsCnts/view?menuId=C080402000" },
       source2: { label: "조세특례제한법 제86조의3", url: "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1000026956" },
       note: "2026년 7월 1일 납입분부터 분기 300만원 한도가 폐지되고 연 1,800만원으로 바뀌었습니다(월 5만~150만원). 소득공제는 세금을 줄이는 금액이 아니라 과세소득에서 빼주는 금액이며, 공제금 수령 시 퇴직소득으로 과세됩니다.",
@@ -232,8 +239,11 @@ window.BENEFIT_DATA = {
         "기업당 운전자금 5억원 한도 내"
       ],
       unknown: ["보증기관·은행 심사", "당분기 예산 잔여"],
+      docs: ["사업자등록증", "부가가치세 과세표준증명", "매출 증빙(카드·현금영수증)", "대표자 신분증", "지역신용보증재단 보증 상담"],
       source: { label: "소상공인정책자금 누리집", url: "https://ols.semas.or.kr/" },
       source2: { label: "기업마당 「2026년 소상공인 정책자금 융자사업」 공고", url: "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000119015" },
+      closeDate: "2026-12-23",
+      closeNote: "2026년 4분기 지원대상 확인서 유효기간",
       note: "확인서는 대출을 보증하지 않습니다. 2026년 4분기 대리대출 접수는 예산 소진으로 대부분 마감되었고(지원대상 확인서 유효 2026.12.23), 다음 접수는 2027년 융자공고(12월 중순 이후 공지)를 확인해야 합니다.",
       applyUrl: "https://ols.semas.or.kr/",
       applyLabel: "소상공인정책자금"
@@ -265,6 +275,7 @@ window.BENEFIT_DATA = {
         "총급여 6,000만~7,500만원은 기여금 없이 이자 비과세만"
       ],
       unknown: ["가구 중위 200% 이하(가구 구성 전체 소득)", "금융소득종합과세 이력", "중소기업 재직·신규취업 요건"],
+      docs: ["신분증", "소득금액증명원 또는 건강보험 자격득실확인서", "가구원 소득 증빙(원가구 포함)", "병역 복무 증명(해당 시)", "통장 사본"],
       source: { label: "서민금융진흥원 「청년미래적금」", url: "https://www.kinfa.or.kr/financialProduct/youthFutureSavings.do" },
       source2: { label: "금융위원회 「청년미래적금 2차 가입 신청」(2026.9.16)", url: "https://www.fsc.go.kr/po010106/87726" },
       note: "2026년 1차(6월)·2차(10월) 모집은 끝났고, 3차는 2027년 예산 확정 후 대상 확대와 함께 진행될 예정입니다. 청년도약계좌는 2025년 12월 31일로 신규 가입이 종료됐습니다.",
@@ -297,6 +308,7 @@ window.BENEFIT_DATA = {
         "3년 유지 + 자립역량교육 10시간 + 자금활용계획서 제출 시 전액 지급"
       ],
       unknown: ["소득인정액(재산 환산)", "근로활동 지속"],
+      docs: ["신분증", "근로·사업소득 증빙(근로계약서·급여명세서)", "가구원 소득·재산 확인서", "통장 사본"],
       source: { label: "보건복지부 「2026년 청년내일저축계좌 신규 모집」", url: "https://blog.bokjiro.go.kr/1829" },
       source2: { label: "보건복지부 「자산형성지원사업」", url: "https://www.mohw.go.kr/menu.es?mid=a10708020400" },
       note: "만기 1,440만원은 정부지원 1,080만원(월 30만원×36개월)과 본인 저축 360만원(월 10만원 기준)을 합한 금액입니다. 본인 저축을 늘리면 만기 금액도 늘어납니다.",
@@ -329,6 +341,7 @@ window.BENEFIT_DATA = {
         "부양가족 1인당 월 10만원 추가(최대 40만원)"
       ],
       unknown: ["재산 4억원(청년 5억원) 이하", "최근 2년 취업경험 100일", "구직급여 수급 이력", "실제 미취업 상태"],
+      docs: ["신분증", "고용24 구직신청", "가족관계증명서", "소득·재산 확인서(신고서)"],
       source: { label: "고용24 「국민취업지원제도」", url: "https://www.work24.go.kr/ua/z/z/1300/selectEmssRqutIntro.do?intro=1" },
       source2: { label: "정부24 「국민취업지원제도」", url: "https://www.gov.kr/portal/rcvfvrSvc/dtlEx/149200005007" },
       note: "생계급여 수급자, 구직급여 수급 중이거나 종료 후 6개월이 지나지 않은 사람은 참여할 수 없습니다. 취업 후 6개월·12개월 근속 시 취업성공수당 50만·100만원이 별도로 있습니다. 수당은 취업활동계획 이행 보고 때마다 지급됩니다.",
@@ -362,8 +375,10 @@ window.BENEFIT_DATA = {
         "30세 이상·혼인 등으로 별도보장가구로 인정되면 원가구 소득은 보지 않음"
       ],
       unknown: ["원가구 소득·재산", "무주택·임대차 요건"],
+      docs: ["임대차계약서", "주민등록등본(전입일 확인)", "청년·원가구 소득금액증명원", "가족관계증명서", "통장 사본"],
       source: { label: "복지로 「2026년 청년월세 지원 신청 안내」", url: "https://www.bokjiro.go.kr/ssis-tbu/cms/pc/customer/notice/1309500_1141.html" },
       source2: { label: "정부24 「청년월세 지원」", url: "https://www.gov.kr/portal/service/serviceInfo/161300000099" },
+      closeNote: "2026.3.30~5.29 접수 종료 · 2027년 상반기 재모집",
       note: "2026년 신청은 3월 30일~5월 29일에 끝났습니다. 2027년 모집은 복지로 공지로 확인해야 하며, 지역별 선정 인원이 달라 배점 경쟁이 있습니다.",
       applyUrl: "https://www.bokjiro.go.kr/",
       applyLabel: "복지로"
@@ -393,6 +408,7 @@ window.BENEFIT_DATA = {
         "원칙은 청년 채용 전 기업이 고용24에서 참여 신청, 기업 신청일 이전 3개월 내 채용한 청년도 인정"
       ],
       unknown: ["기업의 참여 신청 여부", "취업애로청년 요건", "지역 구분"],
+      docs: ["사업자등록증(기업)", "근로계약서", "4대보험 가입자 명부", "청년 신분증"],
       source: { label: "고용노동부 「2026년 청년일자리도약장려금」", url: "https://www.korea.kr/multi/visualNewsView.do?newsId=148961581" },
       source2: { label: "고용24 청년일자리도약장려금", url: "https://www.work24.go.kr/" },
       note: "지원금은 1차적으로 기업에 지급됩니다. 청년 몫은 비수도권 근속인센티브(6·12·18·24개월차 120~180만원)로, 수도권은 청년 직접 지원이 없습니다. 이 도구는 이 항목을 현금 합계에 넣지 않습니다.",
@@ -423,6 +439,7 @@ window.BENEFIT_DATA = {
         "국민연금 가입기간·수급액에 따라 감액될 수 있음"
       ],
       unknown: ["소득인정액(재산 환산)", "직역연금 수급 여부"],
+      docs: ["신분증", "통장 사본", "가족관계증명서(배우자 확인)"],
       source: { label: "보건복지부 「2026년 기초연금 선정기준액」", url: "https://www.mohw.go.kr/board.es?act=view&bid=0027&list_no=1488478&mid=a10503000000" },
       source2: { label: "정부24 「기초연금」", url: "https://www.gov.kr/portal/service/serviceInfo/SSE000000170" },
       note: "부부가구 최대 559,520원입니다. 소득인정액은 근로소득·연금소득에 재산 환산액을 더해 계산하므로, 집이 있어도 기준 이하면 받을 수 있습니다.",
@@ -452,6 +469,7 @@ window.BENEFIT_DATA = {
         "소득·활동역량·경력 기준 고득점자 순 선발"
       ],
       unknown: ["기초연금 수급 여부", "건강보험 자격", "수행기관 모집 상황"],
+      docs: ["신분증", "주민등록등본", "기초연금 수급 확인(해당 시)"],
       source: { label: "보건복지부 「2026년 노인일자리 참여자 모집」", url: "https://www.mohw.go.kr/board.es?act=view&bid=0027&list_no=1488037&mid=a10503000000" },
       source2: { label: "노인일자리 여기", url: "https://www.seniorro.or.kr/" },
       note: "2026년 사업은 공익활동 709천 개·사회서비스형 197천 개 등 총 115만 2천 개 규모입니다. 급여는 사업유형·수행기관에 따라 조금씩 다르고, 생계급여 수급자는 참여할 수 없습니다.",
@@ -482,6 +500,7 @@ window.BENEFIT_DATA = {
         "출생일부터 60일 이내 신청해야 출생월부터 소급"
       ],
       unknown: ["자녀의 정확한 개월 수(0세·1세 구분)", "어린이집 이용 여부"],
+      docs: ["출생증명서 또는 가족관계증명서", "신분증", "통장 사본", "보육료 지원 신청(어린이집 이용 시)"],
       source: { label: "보건복지부 「2026년 부모급여, 이렇게 지원합니다」", url: "https://www.korea.kr/news/policyFocusView.do?newsId=148957936" },
       source2: { label: "보건복지부 「부모급여 지급」", url: "https://www.mohw.go.kr/menu.es?mid=a10711030600" },
       note: "2026년 금액은 전년과 같습니다. 0세와 1세의 금액이 다르니 자녀 나이를 0세·1세로 나눠 선택하세요. 2027년 7월 이후 출생아부터 '아동기본수당' 개편안이 논의 중이나 국회 확정 전입니다.",
@@ -512,6 +531,7 @@ window.BENEFIT_DATA = {
         "인구감소지역에서 지역사랑상품권으로 받으면 1만원 추가"
       ],
       unknown: ["거주 지역 분류", "지자체 조례 시행 여부"],
+      docs: ["신분증", "가족관계증명서", "통장 사본"],
       source: { label: "복지로 「아동수당 대상·금액 확대 시행」", url: "https://blog.bokjiro.go.kr/1815" },
       note: "2026년 3월 아동수당법 개정으로 8세 미만에서 9세 미만으로 넓어졌고, 2030년까지 13세 미만으로 매년 1세씩 확대됩니다. 지역 추가금(5천~2만원)의 구체 금액은 시행령·고시와 지자체 조례로 정해져 거주지 확인이 필요합니다.",
       applyUrl: "https://www.bokjiro.go.kr/",
@@ -541,6 +561,7 @@ window.BENEFIT_DATA = {
         "국민행복카드 바코드 포인트로 지급, 유흥·사행·레저 일부 업종 사용 불가"
       ],
       unknown: ["출생순위(첫째·둘째)", "이미 지급받았는지 여부"],
+      docs: ["출생증명서", "신분증", "국민행복카드"],
       source: { label: "정부24 「첫만남이용권」", url: "https://www.gov.kr/portal/service/serviceInfo/135200000001" },
       source2: { label: "복지로 「첫만남이용권」", url: "https://www.bokjiro.go.kr/" },
       note: "2027년 7월 1일 이후 출생아부터 현금성 '아이맞이지원금'(첫째 1,000만원 등)으로 바꾸는 정부안이 발표됐으나 국회 예산 심의 전입니다. 바우처라서 현금 합계에는 넣지 않습니다.",
@@ -573,6 +594,7 @@ window.BENEFIT_DATA = {
         "청소년 한부모(24세 이하)는 2세 미만 40만원·2세 이상 37만원"
       ],
       unknown: ["소득인정액", "한부모가족증명 요건"],
+      docs: ["신분증", "가족관계증명서", "소득·재산 확인서", "재학증명서(고등학교 재학 시)", "통장 사본"],
       source: { label: "성평등가족부 「한부모가족 자녀양육 지원」", url: "https://www.mogef.go.kr/sp/fam/sp_fam_f006.do?pageCd=WL0401050000&siteGubun=welfare" },
       source2: { label: "성평등가족부 고시 제2025-13호", url: "https://www.law.go.kr/LSW/flDownload.do?flSeq=160765685" },
       note: "초·중·고 자녀는 학용품비 연 10만원이 별도로 있습니다. 2026년부터 지원대상이 중위 65%로 확대되고 금액이 인상됐습니다.",
@@ -603,8 +625,10 @@ window.BENEFIT_DATA = {
         "주민등록지 예산 소진 시 조기 마감"
       ],
       unknown: ["수급·차상위 자격", "지역 예산 잔여"],
+      docs: ["신분증", "수급자증명서 또는 차상위 확인서"],
       source: { label: "문화누리카드 「2026 카드 발급안내」", url: "https://www.mnuri.kr/munhwa/cardIssueGuide.do" },
       source2: { label: "문화체육관광부 보도자료(2026.2.2)", url: "https://www.mcst.go.kr/site/s_notice/press/pressView.jsp?pSeq=22224" },
+      closeDate: "2026-11-30",
       note: "2026년 신규 발급은 11월 30일 종료됐습니다. 카드 사용은 12월 31일까지이며 잔액은 이월되지 않습니다. 2027년 발급은 보통 2월에 시작합니다.",
       applyUrl: "https://www.mnuri.kr/",
       applyLabel: "문화누리"
@@ -632,6 +656,7 @@ window.BENEFIT_DATA = {
         "재산·부채·차량 기준을 함께 심사"
       ],
       unknown: ["소득인정액(재산 환산)", "부양의무자 고소득·고재산 해당 여부"],
+      docs: ["신분증", "소득·재산 신고서", "금융정보 제공 동의서", "임대차계약서(해당 시)"],
       source: { label: "보건복지부 「2026년 기준 중위소득 및 급여별 선정기준」", url: "https://www.mohw.go.kr/menu.es?mid=a10708010300" },
       source2: { label: "보건복지부 고시 제2025-135호", url: "https://www.mohw.go.kr/board.es?act=view&bid=0026&list_no=1487112&mid=a10409020000" },
       note: "표시 금액은 선정기준액(최대 지급액)입니다. 실제 수령액은 소득인정액을 뺀 차액이라 소득이 있으면 줄고, 주거·의료·교육급여는 별도 신청입니다. 차액이라 현금 합계에는 넣지 않습니다.",
