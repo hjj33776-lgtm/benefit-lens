@@ -16,7 +16,7 @@ window.BENEFIT_DATA = {
 
   buckets: {
     cash: { label: "현금", tone: "cash" },
-    discount: { label: "감면", tone: "voucher" },
+    discount: { label: "감면·공제", tone: "voucher" },
     voucher: { label: "바우처", tone: "voucher" },
     asset: { label: "자산형성", tone: "saving" },
     loan: { label: "융자", tone: "loan" },
@@ -389,6 +389,7 @@ window.BENEFIT_DATA = {
       id: "youth-job",
       name: "청년일자리도약장려금",
       org: "고용노동부",
+      employer: true,
       types: ["youth", "worker"],
       youthOnly: true,
       bucket: "cash",
@@ -616,7 +617,7 @@ window.BENEFIT_DATA = {
       minAge: 6,
       amountText: "연 15만원 (+생애주기 1만원)",
       payText: "1회 충전(12월 31일까지 사용)",
-      deadlineText: "2026년 발급 11월 30일 종료",
+      deadlineText: "2026년 발급 11.30 종료 · 사용 12.31까지",
       headline: "기초생활수급자·차상위의 문화·여행·체육",
       conditions: [
         "6세 이상 기초생활수급자 또는 차상위계층",

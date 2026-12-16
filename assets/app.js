@@ -157,8 +157,8 @@
       return out("월 29만원", "공익활동 월 30시간·11개월 / 사회서비스형 월 76.1만원", "연", 3190000, true);
     }
     if (id === "parent-benefit") {
-      if (c.childNum === 1) return out("월 50만원", "1세 기준 · 연 600만원", "연", 6000000, true);
-      return out("월 100만원", "0세 기준 · 연 1,200만원 (1세는 월 50만원)", "연", 12000000, true);
+      if (c.childNum === 1) return out("월 50만원", "1세 · 가정양육 기준 연 600만원(어린이집은 보육료로 대체)", "연", 6000000, true);
+      return out("월 100만원", "0세 · 가정양육 기준 연 1,200만원 / 어린이집 이용 시 월 41만 6,000원 차액", "연", 12000000, true);
     }
     if (id === "child-allowance") {
       var add = S.region === "nonmetro" ? 5000 : 0;
@@ -202,9 +202,15 @@
 
     if (prog.pensionCap) {
       var capP = (S.household === "couple" || S.household === "family") ? 3952000 : 2470000;
-      if (c.monthly > capP) {
+      if (c.monthly > capP * 2) {
         res.status = "out";
-        res.reason = "가구 월소득 " + won(c.monthly / 10000) + "만원 > 선정기준액 " + won(capP / 10000) + "만원(재산 환산 전)";
+        res.reason = "가구 월소득 " + won(c.monthly / 10000) + "만원 > 선정기준액의 2배(" + won(capP * 2 / 10000) + "만원)";
+        return res;
+      }
+      if (c.monthly > capP) {
+        res.status = "check";
+        res.gaps = ["근로소득공제 반영 소득인정액 확인 필요 — 소득만으로는 판단 불가"];
+        res.amt = amountOf(prog, c);
         return res;
       }
     }
@@ -232,14 +238,30 @@
       var lim = prog.medianMax;
       if (prog.id === "kua" && c.youth && prog.youthMedianMax) lim = prog.youthMedianMax;
       if (prog.id === "single-parent" && S.age <= 24) lim = 72;
-      if (c.pct > lim) { res.status = "out"; res.reason = "가구 소득 중위 " + Math.round(c.pct) + "% > 기준 " + lim + "%"; return res; }
+      if (c.pct > lim) {
+        if (c.pct <= lim * 1.4) {
+          res.status = "check";
+          res.gaps = ["소득인정액(근로소득공제·재산 환산)에 따라 달라질 수 있음 — 소득만으로는 판단 불가"];
+          res.amt = amountOf(prog, c);
+          return res;
+        }
+        res.status = "out";
+        res.reason = "가구 소득 중위 " + Math.round(c.pct) + "% > 기준 " + lim + "%(1.4배 초과)";
+        return res;
+      }
       if (c.pct > lim * 0.9) res.near = true;
     } else if (basis === "personalAnnual") {
-      if (c.own > prog.incomeMax) { res.status = "out"; res.reason = "본인 연소득 " + won(man(c.own)) + "만원 > 기준 " + won(man(prog.incomeMax)) + "만원"; return res; }
+      if (c.own > prog.incomeMax) {
+        if (c.size > 1 && S.my === 0) res.gaps = ["가구 소득만 입력됨 — 본인 총급여 확인 필요"];
+        else { res.status = "out"; res.reason = "본인 연소득 " + won(man(c.own)) + "만원 > 기준 " + won(man(prog.incomeMax)) + "만원"; return res; }
+      }
     } else if (basis === "personalMonthly") {
       var cap = prog.id === "durunuri" ? 270 : 268;
       var mm = c.own / 10000;
-      if (mm >= cap) { res.status = "out"; res.reason = "월 소득 " + won(mm) + "만원 ≥ 기준 " + cap + "만원"; return res; }
+      if (mm >= cap) {
+        if (c.size > 1 && S.my === 0) res.gaps = ["가구 소득만 입력됨 — 본인 월보수 확인 필요"];
+        else { res.status = "out"; res.reason = "본인 월소득 " + won(mm) + "만원 ≥ 기준 " + cap + "만원"; return res; }
+      }
     }
 
     res.viaYouth = !!prog.youthOnly && c.youth && prog.types.indexOf(S.type) < 0;
@@ -250,12 +272,20 @@
       res.conditional = true;
       res.gaps = ["생계급여 수급 중이면 참여 제한"];
     }
+    if (prog.id === "kua" && c.own / 10000 > 153.8543 && !(c.size > 1 && S.my === 0)) {
+      res.status = "out";
+      res.reason = "본인 월소득 " + won(c.own / 10000) + "만원 > Ⅰ유형 상한 153만 8,543원(Ⅱ유형은 수당 없음)";
+      return res;
+    }
     if (prog.id === "kua" && poor) {
       res.gaps = ["생계급여 수급 중이면 참여 불가", "실제 미취업 상태"];
     }
 
     res.amt = amountOf(prog, c);
     var gate = (GATES[prog.id] || function () { return []; })(c);
+    if (prog.id === "first-meet" && c.childNum === 2) gate = gate.concat(["만 2세는 출생일부터 2년 이내에만 신청·사용 가능"]);
+    if (prog.id === "parent-benefit") gate = gate.concat(["어린이집 이용 여부", "향후 12개월 연령 변동(0세→1세)"]);
+    if (prog.id === "youth-future") gate = gate.concat(["가입 가능 조건과 기여금 지급 조건이 다름"]);
     if (res.dualNote) gate = gate.concat(["배우자 소득이 300만원 이상이면 맞벌이 기준(4,400만원) 적용"]);
     res.gaps = (res.gaps || []).concat(gate);
     if (res.gaps.length) res.status = "check";
@@ -427,6 +457,8 @@
       personalMonthly: "본인 월소득 기준",
       none: "소득 기준 없음"
     }[p.incomeBasis] || "";
+    if (p.id === "basic-pension") basisTxt = "소득인정액·재산 심사";
+    if (p.id === "senior-job") basisTxt = "소득 기준 없음(수급 여부로 제한)";
     return '' +
       '<li class="card" data-bucket="' + p.bucket + '">' +
         '<div class="card-top">' +
@@ -435,6 +467,7 @@
         "</div>" +
         '<p class="card-amt">' + a.main + (a.sub ? "<small>" + a.sub + "</small>" : "") + "</p>" +
         '<div class="card-state">' + applyChip(p) + statusChip(r.status) + dday(p.closeDate) +
+          (p.employer ? '<span class="via emp">기업 신청</span>' : "") +
           (r.viaYouth ? '<span class="via">청년 연령이라 함께 판독</span>' : "") +
           (r.conditional ? '<span class="via">수급 중이면 제한</span>' : "") +
         "</div>" +
@@ -457,12 +490,16 @@
   }
 
   function isSummed(r) {
-    return r.prog.bucket === "cash" && r.amt.sum && !r.conditional && r.prog.apply !== "closed";
+    return r.prog.bucket === "cash" && r.amt.sum && !r.conditional && r.prog.apply !== "closed" && !isAnnual(r);
+  }
+  function isAnnual(r) {
+    return r.prog.id === "eitc" || r.prog.id === "ctc";
   }
 
   function bucketSummary(live) {
     var groups = [
       { key: "cash", label: "현금" },
+      { key: "annual", label: "차년도 신청 장려금" },
       { key: "cond", label: "조건부·합계 제외" },
       { key: "discount", label: "감면" },
       { key: "voucher", label: "바우처" },
@@ -472,8 +509,9 @@
     ];
     return groups.map(function (g) {
       var items = live.filter(function (r) {
-        if (g.key === "cond") return r.prog.bucket === "cash" && !isSummed(r);
+        if (g.key === "cond") return r.prog.bucket === "cash" && !isSummed(r) && !isAnnual(r);
         if (g.key === "cash") return isSummed(r);
+        if (g.key === "annual") return r.prog.bucket === "cash" && isAnnual(r) && r.amt.sum;
         return r.prog.bucket === g.key;
       });
       if (!items.length) return "";
@@ -494,7 +532,18 @@
 
     document.getElementById("v-max").innerHTML = cashYear > 0
       ? "연 <em>" + won(man(cashYear)) + "만원</em>"
-      : "현금 지원 없음";
+      : "현재 입력으로 합산 가능한 현금 없음";
+    var annualItems = live.filter(function (r) { return isAnnual(r) && r.amt.sum; });
+    var annualSum = annualItems.reduce(function (s2, r) { return s2 + r.amt.value; }, 0);
+    var ann = document.getElementById("v-annual");
+    if (ann) {
+      ann.innerHTML = annualSum > 0
+        ? "＋ 2027년 5월 신청 장려금(2026년 귀속) 최대 <b>" + won(man(annualSum)) + "만원</b> · " +
+          annualItems.map(function (r) { return r.prog.name; }).join(", ")
+        : "";
+      ann.hidden = annualSum === 0;
+    }
+
     document.getElementById("v-sub").innerHTML = cashYear > 0
       ? "입력 기준을 충족한 <b>" + live.length + "건</b> 중 통장에 들어오는 현금 " + cashItems.length +
         "건의 연 환산 최대치입니다. 감면·바우처·자산형성·융자는 아래에 따로 표시합니다."
@@ -554,8 +603,11 @@
       h.label + (ch ? "(자녀 " + ch.label + " · " + S.kids + "명)" : "") + " · " + c.size + "인 가구 · 월소득 <b>" +
       won(S.income) + "만원</b>(중위 " + Math.round(c.pct) + "%) · " + (S.region === "metro" ? "수도권" : "비수도권") + "</p>";
 
+    var annualItems2 = live.filter(function (r) { return isAnnual(r) && r.amt.sum; });
+    var annualSum2 = annualItems2.reduce(function (s2, r) { return s2 + r.amt.value; }, 0);
     var total = '<div class="ps-total"><span>받을 수 있는 현금(연 환산·최대)</span><b>' +
-      (cashYear > 0 ? won(man(cashYear)) + "만원" : "없음") + "</b></div>";
+      (cashYear > 0 ? won(man(cashYear)) + "만원" : "없음") + "</b></div>" +
+      (annualSum2 > 0 ? '<div class="ps-total alt"><span>차년도(2027년 5월) 신청 장려금 최대</span><b>' + won(man(annualSum2)) + "만원</b></div>" : "");
 
     var rows = live.filter(function (r) { return r.amt.value > 0; }).sort(function (a, b) { return b.amt.value - a.amt.value; }).map(function (r) {
       var p = r.prog;

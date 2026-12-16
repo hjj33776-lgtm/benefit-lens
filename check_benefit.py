@@ -215,7 +215,7 @@ def main() -> int:
         ok("직장인: 근로장려금 제외(연 3,000만>2,200만)", any("근로장려금" in o for o in st["out"]), str(st["out"]))
         ok("직장인: 문화누리 제외(중위 97%)", any("문화누리" in o for o in st["out"]))
         ok("직장인: 기초연금 제외(나이)", any("기초연금" in o and "65세" in o for o in st["out"]))
-        ok("직장인: 현금 없음 표기", "현금 지원 없음" in st["max"] or "만원" in st["max"], st["max"])
+        ok("직장인: 현금 없음 표기", "없음" in st["max"] or "만원" in st["max"], st["max"])
         ok("직장인: 분류 요약 표시", "감면" in st["buckets"] and "자산형성" in st["buckets"], st["buckets"])
         ok("직장인: 신청 상태 안내", "지금 신청" in st["note"] and "차기 모집" in st["note"], st["note"])
         ok("중위소득 위치 표기", "중위소득" in st["median"], st["median"])
@@ -230,7 +230,8 @@ def main() -> int:
         ok("저소득 청년: 근로장려금 포함", any("근로장려금" == n for n in names), str(names))
         ok("저소득 청년: 근로장려금 단독 표기", any("단독" in c["amt"] for c in st["cards"] if c["name"] == "근로장려금"))
         ok("저소득 청년: 국민취업지원 포함", any("국민취업지원" in n for n in names))
-        ok("저소득 청년: 청년내일저축 제외(중위 58%>50%)", any("청년내일저축" in o for o in st["out"]), str(st["out"]))
+        ok("저소득 청년: 청년내일저축 경계 표시(중위 58% vs 50%)",
+           any("청년내일저축" in c["name"] and c["st"].strip() == "확인 필요" for c in st["cards"]), str(st["cards"])[:160])
         ok("저소득 청년: 현금/감면 합계 표기", ("만원" in st["max"]) or ("없음" in st["max"]), st["max"])
 
         set_profile(page, income="100만 미만")
