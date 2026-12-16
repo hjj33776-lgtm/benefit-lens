@@ -582,7 +582,6 @@
       Math.round(c.pct) + "%</b> (" + c.size + "인 가구 기준 " + won(man(c.median)) + "만원)";
 
     var host = document.getElementById("cards");
-    var ORDER = { cash: 0, discount: 1, voucher: 1, asset: 2, loan: 3, training: 4 };
     var shown = live.slice().sort(function (a, b) {
       if ((a.prog.employer ? 1 : 0) !== (b.prog.employer ? 1 : 0)) return (a.prog.employer ? 1 : 0) - (b.prog.employer ? 1 : 0);
       var oa = ORDER[a.prog.bucket] + (isAnnual(a) ? 0.5 : 0);
@@ -610,6 +609,8 @@
   }
 
   /* ── A4 요약(인쇄·PDF) ─────────────────────────────────── */
+  var ORDER = { cash: 0, discount: 1, voucher: 1, asset: 2, loan: 3, training: 4 };
+
   function renderPrint() {
     var res = run(), c = res.c, list = res.list;
     var live = list.filter(function (r) { return r.status !== "out"; });
@@ -631,10 +632,16 @@
       (cashYear > 0 ? won(man(cashYear)) + "만원" : "없음") + "</b></div>" +
       (annualSum2 > 0 ? '<div class="ps-total alt"><span>차년도(2027년 5월) 신청 장려금 최대</span><b>' + won(man(annualSum2)) + "만원</b></div>" : "");
 
-    var rows = live.filter(function (r) { return r.amt.value > 0; }).sort(function (a, b) { return b.amt.value - a.amt.value; }).map(function (r) {
+    var rows = live.filter(function (r) { return r.amt.value > 0; }).sort(function (a, b) {
+      var oa = ORDER[a.prog.bucket] + (isAnnual(a) ? 0.5 : 0);
+      var ob = ORDER[b.prog.bucket] + (isAnnual(b) ? 0.5 : 0);
+      if (oa !== ob) return oa - ob;
+      return b.amt.value - a.amt.value;
+    }).map(function (r) {
       var p = r.prog;
+      var note = (r.prog.bucket === "cash" && !isSummed(r)) ? '<span class="ps-off">합계 미포함</span>' : "";
       return "<tr><td><b>" + p.name + "</b><span>" + D.buckets[p.bucket].label + " · " + p.org + "</span></td>" +
-        "<td>" + r.amt.main + (r.amt.sub ? "<span>" + r.amt.sub + "</span>" : "") + "</td>" +
+        "<td>" + r.amt.main + (r.amt.sub ? "<span>" + r.amt.sub + "</span>" : "") + note + "</td>" +
         "<td>" + p.deadlineText + "</td>" +
         "<td>" + p.applyLabel + "</td>" +
         "<td>" + p.docs.map(function (d) { return "□ " + d; }).join("<br>") + "</td></tr>";

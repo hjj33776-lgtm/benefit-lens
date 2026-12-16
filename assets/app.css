@@ -475,6 +475,7 @@ footer{margin-top:46px;background:linear-gradient(158deg,#1A1411,#0A0705);color:
   .ps-tbl td:nth-child(3){width:17%}
   .ps-tbl td:nth-child(4){width:12%}
   .ps-tbl td:nth-child(5){width:34%}
+  .ps-off{display:inline-block;margin-top:2px;font-size:7pt;font-weight:700;color:#8E3B12;border:1px solid #E0B48F;border-radius:3px;padding:0 3px}
   .ps-note{font-size:7.8pt;color:#444;margin:8px 0 0;line-height:1.45}
   .ps-src{font-size:7.4pt;color:#777;margin:6px 0 0;border-top:1px solid #ddd;padding-top:5px}
   tr{break-inside:avoid}
