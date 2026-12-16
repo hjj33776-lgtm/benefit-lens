@@ -26,6 +26,7 @@ TOOLS = [
     ("lens", "혜택돋보기", "https://benefit.pickteller.com/"),
     ("saju", "팔자나침반", "https://saju.pickteller.com/"),
     ("vitals", "건강계기판", "https://vitals.pickteller.com/"),
+    ("imo", "이모딱지", "https://imo.pickteller.com/"),
 ]
 HERE = "lens"
 
