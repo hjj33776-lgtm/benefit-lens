@@ -431,8 +431,11 @@
     if (k === "dv") return r.prog.bucket === "discount" || r.prog.bucket === "voucher";
     return r.prog.bucket === k;
   }
-  function statusChip(st) {
-    if (st === "check") return '<span class="st check">확인 필요</span>';
+  function statusChip(st, r) {
+    if (st === "check") {
+      if (r && r.uncertain) return '<span class="st check">확인 필요</span>';
+      return '<span class="st gate">심사 확인</span>';
+    }
     if (st === "near") return '<span class="st near">경계</span>';
     return '<span class="st ok">입력 기준 충족</span>';
   }
@@ -459,7 +462,8 @@
     var conds = p.conditions.map(function (x) { return "<li>" + x + "</li>"; }).join("");
     var basisTxt = {
       householdAnnual: "가구 연 총소득 기준",
-      median: "가구 중위소득 " + (p.id === "kua" ? (calc().youth ? "120% (청년)" : "60%") : "%") + " 기준",
+      median: "가구 중위소득 " + (p.id === "kua" ? (calc().youth ? "120% (청년)" : "60%")
+        : p.id === "single-parent" ? "65%" : p.medianMax + "%") + " 이하 기준",
       personalAnnual: "본인 연소득 기준",
       personalMonthly: "본인 월소득 기준",
       none: "소득 기준 없음"
@@ -473,7 +477,7 @@
           '<span class="kind ' + b.tone + '">' + b.label + "</span>" +
         "</div>" +
         '<p class="card-amt">' + a.main + (a.sub ? "<small>" + a.sub + "</small>" : "") + "</p>" +
-        '<div class="card-state">' + applyChip(p) + statusChip(r.status) + dday(p.closeDate) +
+        '<div class="card-state">' + applyChip(p) + statusChip(r.status, r) + dday(p.closeDate) +
           (p.employer ? '<span class="via emp">기업 신청</span>' : "") +
           (r.viaYouth ? '<span class="via">청년 연령이라 함께 판독</span>' : "") +
           (r.conditional ? '<span class="via">수급 중이면 제한</span>' : "") +
@@ -575,9 +579,11 @@
     var host = document.getElementById("cards");
     var ORDER = { cash: 0, discount: 1, voucher: 1, asset: 2, loan: 3, training: 4 };
     var shown = live.slice().sort(function (a, b) {
+      if ((a.prog.employer ? 1 : 0) !== (b.prog.employer ? 1 : 0)) return (a.prog.employer ? 1 : 0) - (b.prog.employer ? 1 : 0);
       var oa = ORDER[a.prog.bucket] + (isAnnual(a) ? 0.5 : 0);
       var ob = ORDER[b.prog.bucket] + (isAnnual(b) ? 0.5 : 0);
       if (oa !== ob) return oa - ob;
+      if ((a.uncertain ? 1 : 0) !== (b.uncertain ? 1 : 0)) return (a.uncertain ? 1 : 0) - (b.uncertain ? 1 : 0);
       if (b.amt.value !== a.amt.value) return b.amt.value - a.amt.value;
       return 0;
     });
