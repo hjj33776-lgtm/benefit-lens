@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+  *{box-sizing:border-box;margin:0}
+  body{width:1200px;height:630px;font-family:"Pretendard Variable",Pretendard,sans-serif;background:#0B0705;overflow:hidden}
+  .frame{position:relative;width:1200px;height:630px;padding:64px 68px;display:flex;gap:56px;align-items:center;
+    background:
+      radial-gradient(90% 80% at 86% 6%,rgba(255,154,77,.30),transparent 58%),
+      radial-gradient(80% 70% at 6% 104%,rgba(232,108,34,.20),transparent 62%),
+      linear-gradient(158deg,#221812 0%,#150F0C 56%,#0A0705 100%);
+    -webkit-font-smoothing:antialiased}
+  .frame:before{content:"";position:absolute;inset:0;
+    background-image:linear-gradient(rgba(255,158,87,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,158,87,.06) 1px,transparent 1px);
+    background-size:52px 52px;mask-image:radial-gradient(70% 80% at 24% 16%,#000,transparent 76%)}
+  .frame:after{content:"";position:absolute;left:9%;right:9%;top:0;height:2px;background:linear-gradient(90deg,transparent,rgba(255,201,155,.9),transparent)}
+  .left{position:relative;z-index:1;width:600px;flex:none}
+  .brand{display:flex;align-items:center;gap:14px;margin-bottom:34px}
+  .brand b{color:#fff;font-size:26px;font-weight:760;letter-spacing:-.02em}
+  .brand i{display:block;font-style:normal;color:#C2A38A;font-size:13px;font-weight:640;letter-spacing:.14em;margin-top:2px}
+  h1{color:#fff;font-size:60px;line-height:1.16;font-weight:800;letter-spacing:-.035em}
+  h1 em{font-style:normal;color:#FFC79B}
+  p.lede{margin-top:22px;color:#D5C7BA;font-size:22px;line-height:1.5;font-weight:520;letter-spacing:-.015em}
+  ul{display:flex;gap:10px;margin-top:30px;padding:0;list-style:none}
+  li{color:#EBD9C9;font-size:17px;font-weight:640;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,201,155,.24)}
+  .right{position:relative;z-index:1;flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(255,211,172,.22);
+    border-radius:26px;padding:26px 24px;box-shadow:0 40px 80px -50px rgba(0,0,0,.9)}
+  .rhead{color:#C2A38A;font-size:13px;font-weight:680;letter-spacing:.14em;margin-bottom:16px}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,211,172,.16);margin-bottom:9px}
+  .row .ck{width:22px;height:22px;border-radius:6px;background:rgba(255,154,77,.22);border:1px solid rgba(255,184,119,.6);
+    display:grid;place-items:center;color:#FFD3AC;font-size:14px;font-weight:800}
+  .row .nm{flex:1;color:#F6E6D7;font-size:18px;font-weight:680}
+  .row .nm small{display:block;color:#A98F79;font-size:13px;font-weight:560;margin-top:2px}
+  .row .am{color:#FFD3AC;font-size:19px;font-weight:780}
+  .total{margin-top:14px;padding:16px 18px;border-radius:14px;background:rgba(255,154,77,.14);border:1px solid rgba(255,184,119,.55)}
+  .total span{display:block;color:#E9CDB4;font-size:13px;font-weight:620;margin-bottom:4px}
+  .total b{color:#fff;font-size:30px;font-weight:800;letter-spacing:-.03em}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" width="46" height="46" aria-hidden="true"><defs>
+        <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A2318"/><stop offset="1" stop-color="#120A06"/></linearGradient>
+        <radialGradient id="a" cx=".72" cy=".1" r=".85"><stop offset="0" stop-color="#FF9A4D" stop-opacity=".38"/><stop offset="1" stop-color="#FF9A4D" stop-opacity="0"/></radialGradient>
+        <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="6" y1="6" x2="34" y2="34"><stop offset="0" stop-color="#FFE0BE"/><stop offset="1" stop-color="#FF9A4D"/></linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="11.5" fill="url(#b)"/><rect width="40" height="40" rx="11.5" fill="url(#a)"/>
+      <rect x=".7" y=".7" width="38.6" height="38.6" rx="10.9" fill="none" stroke="#FFB877" stroke-opacity=".45" stroke-width="1.2"/>
+      <path d="M9.8 10.6h14.2v20.4H9.8z" fill="none" stroke="url(#g)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M12.9 15.4h7.4M12.9 19.2h5.2M12.9 23h4.2" fill="none" stroke="url(#g)" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".9"/>
+      <circle cx="24.6" cy="23.2" r="5.6" fill="#150C07" stroke="#FF9A4D" stroke-width="2.2"/>
+      <path d="M28.7 27.4l3 3" stroke="#FF9A4D" stroke-width="2.3" stroke-linecap="round"/>
+      <circle cx="24.6" cy="23.2" r="1.6" fill="#FFE0BE"/></svg>
+      <span><b>혜택돋보기</b><i>BENEFIT LENS</i></span>
+    </div>
+    <h1>받을 수 있는 돈,<br><em>세 번 고르면</em> 보입니다</h1>
+    <p class="lede">2026 정부지원금 20종을 내 조건으로 판독.<br>공식 출처·확인일까지 한 화면에.</p>
+    <ul><li>입력값 서버 전송 0</li><li>정부 1차 출처</li><li>2026-12-16 확인</li></ul>
+  </div>
+  <div class="right">
+    <div class="rhead">BENEFIT SCAN · 2026</div>
+    <div class="row"><span class="ck">✓</span><span class="nm">근로장려금<small>국세청 · 2027년 5월 신청</small></span><span class="am">최대 165만</span></div>
+    <div class="row"><span class="ck">✓</span><span class="nm">두루누리 보험료<small>근로복지공단 · 최대 36개월</small></span><span class="am">최대 125만</span></div>
+    <div class="row"><span class="ck">✓</span><span class="nm">청년미래적금<small>서민금융진흥원 · 3년 기여금 216만</small></span><span class="am">연 72만</span></div>
+    <div class="total"><span>현금 환산 합계 (최대)</span><b>연 362만원</b></div>
+  </div>
+</div>
+</body>
+</html>
