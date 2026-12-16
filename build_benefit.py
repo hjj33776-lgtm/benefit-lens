@@ -24,6 +24,7 @@ TOOLS = [
     ("pension", "연금 출발선", "https://pension.pickteller.com/"),
     ("chairstack", "ChairStack", "https://chairstack.pickteller.com/"),
     ("lens", "혜택돋보기", "https://benefit.pickteller.com/"),
+    ("saju", "팔자나침반", "https://saju.pickteller.com/"),
 ]
 HERE = "lens"
 
