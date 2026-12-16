@@ -115,7 +115,7 @@
     }
     if (id === "ctc") {
       var v = 1000000 * c.kids;
-      return out("자녀 1인당 최대 100만원", c.kids === 1 ? "1명 기준 연 최대 100만원" : c.kids + "명 기준 연 최대 " + man(v) + "만원", "연", v, true);
+      return out("자녀 1인당 최대 100만원", c.kids === 1 ? "1명 기준 연 최대 100만원" : c.kids + "명 기준 연 최대 " + man(v) + "만원" + (c.kids === 3 ? "(4명 이상은 3명으로 계산)" : ""), "연", v, true);
     }
     if (id === "durunuri") {
       return out("보험료 80%", "근로자 몫 월 103,960원 · 사업주 108,560원", "월", 103960, false);
@@ -209,6 +209,7 @@
       }
       if (c.monthly > capP) {
         res.status = "check";
+        res.uncertain = true;
         res.gaps = ["근로소득공제 반영 소득인정액 확인 필요 — 소득만으로는 판단 불가"];
         res.amt = amountOf(prog, c);
         return res;
@@ -238,18 +239,22 @@
       var lim = prog.medianMax;
       if (prog.id === "kua" && c.youth && prog.youthMedianMax) lim = prog.youthMedianMax;
       if (prog.id === "single-parent" && S.age <= 24) lim = 72;
-      if (c.pct > lim) {
-        if (c.pct <= lim * 1.4) {
+      var eff = c.pct * (prog.incomeFactor || 1);
+      if (eff > lim) {
+        if (eff <= lim * 1.4) {
           res.status = "check";
-          res.gaps = ["소득인정액(근로소득공제·재산 환산)에 따라 달라질 수 있음 — 소득만으로는 판단 불가"];
+          res.uncertain = true;
+          res.gaps = (prog.incomeFactor
+            ? ["근로소득 " + Math.round(prog.incomeFactor * 100) + "% 반영 기준으로 계산 — 소득인정액 확인 필요"]
+            : ["소득인정액(근로소득공제·재산 환산)에 따라 달라질 수 있음 — 소득만으로는 판단 불가"]);
           res.amt = amountOf(prog, c);
           return res;
         }
         res.status = "out";
-        res.reason = "가구 소득 중위 " + Math.round(c.pct) + "% > 기준 " + lim + "%(1.4배 초과)";
+        res.reason = "소득 중위 " + Math.round(eff) + "% > 기준 " + lim + "%(1.4배 초과)";
         return res;
       }
-      if (c.pct > lim * 0.9) res.near = true;
+      if (eff > lim * 0.9) res.near = true;
     } else if (basis === "personalAnnual") {
       if (c.own > prog.incomeMax) {
         if (c.size > 1 && S.my === 0) res.gaps = ["가구 소득만 입력됨 — 본인 총급여 확인 필요"];
@@ -286,6 +291,8 @@
     if (prog.id === "first-meet" && c.childNum === 2) gate = gate.concat(["만 2세는 출생일부터 2년 이내에만 신청·사용 가능"]);
     if (prog.id === "parent-benefit") gate = gate.concat(["어린이집 이용 여부", "향후 12개월 연령 변동(0세→1세)"]);
     if (prog.id === "youth-future") gate = gate.concat(["가입 가능 조건과 기여금 지급 조건이 다름"]);
+    if (S.type === "senior" && (prog.id === "durunuri" || prog.id === "living-loan")) gate = gate.concat(["현재 근로 중인지"]);
+    if (prog.id === "senior-job") gate = gate.concat(["선발(모집)되면 지급되는 활동비"]);
     if (res.dualNote) gate = gate.concat(["배우자 소득이 300만원 이상이면 맞벌이 기준(4,400만원) 적용"]);
     res.gaps = (res.gaps || []).concat(gate);
     if (res.gaps.length) res.status = "check";
@@ -490,7 +497,8 @@
   }
 
   function isSummed(r) {
-    return r.prog.bucket === "cash" && r.amt.sum && !r.conditional && r.prog.apply !== "closed" && !isAnnual(r);
+    return r.prog.bucket === "cash" && r.amt.sum && !r.conditional && !r.uncertain &&
+      r.prog.apply !== "closed" && !isAnnual(r);
   }
   function isAnnual(r) {
     return r.prog.id === "eitc" || r.prog.id === "ctc";
@@ -545,7 +553,7 @@
     }
 
     document.getElementById("v-sub").innerHTML = cashYear > 0
-      ? "입력 기준을 충족한 <b>" + live.length + "건</b> 중 통장에 들어오는 현금 " + cashItems.length +
+      ? "조건에 맞는 <b>" + live.length + "건</b>(마감·조건부 포함) 중 통장에 들어오는 현금 " + cashItems.length +
         "건의 연 환산 최대치입니다. 감면·바우처·자산형성·융자는 아래에 따로 표시합니다."
       : "이 조건에서는 바로 받는 현금이 없습니다. 감면·바우처·자산형성 항목을 확인하세요.";
 
@@ -565,10 +573,13 @@
       Math.round(c.pct) + "%</b> (" + c.size + "인 가구 기준 " + won(man(c.median)) + "만원)";
 
     var host = document.getElementById("cards");
+    var ORDER = { cash: 0, discount: 1, voucher: 1, asset: 2, loan: 3, training: 4 };
     var shown = live.slice().sort(function (a, b) {
-      var rank = { ok: 0, near: 1, check: 2 };
+      var oa = ORDER[a.prog.bucket] + (isAnnual(a) ? 0.5 : 0);
+      var ob = ORDER[b.prog.bucket] + (isAnnual(b) ? 0.5 : 0);
+      if (oa !== ob) return oa - ob;
       if (b.amt.value !== a.amt.value) return b.amt.value - a.amt.value;
-      return rank[a.status] - rank[b.status];
+      return 0;
     });
     if (FILTER !== "all") shown = shown.filter(function (r) { return matchFilter(r, FILTER); });
     host.innerHTML = shown.length

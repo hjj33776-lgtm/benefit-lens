@@ -307,6 +307,24 @@ def main() -> int:
         st = page.evaluate(STATE_JS)
         ok("정확 소득 입력 반영", "330" in st["median"], st["median"])
 
+        # ── 8-2. 경계·게이트 스팟체크 ────────────────────────
+        for label, h, want in [
+            ("70세 850만: 현금 0", "#t=senior&a=70&i=850&h=single&s=1&r=metro", "없음"),
+            ("25세 200만: 청년월세 70% 반영", "#t=youth&a=25&i=200&h=single&s=1&r=metro", "240만"),
+        ]:
+            page.goto("about:blank")
+            page.goto(url + h, wait_until="load")
+            page.wait_for_timeout(650)
+            mx = page.inner_text("#v-max")
+            ok(f"{label}", want in mx, mx)
+            if "25세" in label:
+                st = page.evaluate(STATE_JS)
+                ok("청년월세 70% 반영 판정", any("청년월세" in c["name"] for c in st["cards"]),
+                   str([c["name"] for c in st["cards"]]))
+        page.goto("about:blank")
+        page.goto(url, wait_until="load")
+        page.wait_for_timeout(650)
+
         # ── 9-1. 가구원 수 자동·본인 소득 ─────────────────────
         set_profile(page, house="1인 가구")
         page.wait_for_timeout(120)
