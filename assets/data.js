@@ -357,7 +357,7 @@ window.BENEFIT_DATA = {
       types: ["youth", "worker", "free"],
       youthOnly: true,
       bucket: "cash",
-      sumCash: true,
+      sumCash: false,
       apply: "upcoming",
       incomeBasis: "median",
       medianMax: 60,
@@ -380,7 +380,7 @@ window.BENEFIT_DATA = {
       source: { label: "복지로 「2026년 청년월세 지원 신청 안내」", url: "https://www.bokjiro.go.kr/ssis-tbu/cms/pc/customer/notice/1309500_1141.html" },
       source2: { label: "정부24 「청년월세 지원」", url: "https://www.gov.kr/portal/service/serviceInfo/161300000099" },
       closeNote: "2026.3.30~5.29 접수 종료 · 2027년 상반기 재모집",
-      note: "2026년 신청은 3월 30일~5월 29일에 끝났습니다. 2027년 모집은 복지로 공지로 확인해야 하며, 지역별 선정 인원이 달라 배점 경쟁이 있습니다.",
+      note: "2027년 모집의 소득요건·지원금액은 정부가 아직 확정하지 않았다고 밝혀(2026년 하반기 보도설명), 현금 합계에는 넣지 않았습니다. 2026년 신청은 3월 30일~5월 29일에 끝났습니다. 2027년 모집은 복지로 공지로 확인해야 하며, 지역별 선정 인원이 달라 배점 경쟁이 있습니다.",
       applyUrl: "https://www.bokjiro.go.kr/",
       applyLabel: "복지로"
     },

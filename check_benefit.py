@@ -310,7 +310,7 @@ def main() -> int:
         # ── 8-2. 경계·게이트 스팟체크 ────────────────────────
         for label, h, want in [
             ("70세 850만: 현금 0", "#t=senior&a=70&i=850&h=single&s=1&r=metro", "없음"),
-            ("25세 200만: 청년월세 70% 반영", "#t=youth&a=25&i=200&h=single&s=1&r=metro", "240만"),
+            ("25세 200만: 청년월세는 합계 제외", "#t=youth&a=25&i=200&h=single&s=1&r=metro", "없음"),
         ]:
             page.goto("about:blank")
             page.goto(url + h, wait_until="load")

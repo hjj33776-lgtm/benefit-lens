@@ -38,7 +38,7 @@
     { v: "a912", label: "9~12세", num: 10 },
     { v: "a1318", label: "13~18세", num: 15 }
   ];
-  var KIDS = [{ v: 1, label: "1명" }, { v: 2, label: "2명" }, { v: 3, label: "3명 이상" }];
+  var KIDS = [{ v: 1, label: "1명" }, { v: 2, label: "2명" }, { v: 3, label: "3명" }];
 
   function childNum() {
     var f = CHILDREN.filter(function (x) { return x.v === S.child; })[0];
@@ -289,12 +289,17 @@
     res.amt = amountOf(prog, c);
     var gate = (GATES[prog.id] || function () { return []; })(c);
     if (prog.id === "first-meet" && c.childNum === 2) gate = gate.concat(["만 2세는 출생일부터 2년 이내에만 신청·사용 가능"]);
-    if (prog.id === "parent-benefit") gate = gate.concat(["어린이집 이용 여부", "향후 12개월 연령 변동(0세→1세)"]);
+    if (prog.id === "parent-benefit") gate = gate.concat(["향후 12개월 연령 변동(0세→1세)"]);
     if (prog.id === "youth-future") gate = gate.concat(["가입 가능 조건과 기여금 지급 조건이 다름"]);
     if (S.type === "senior" && (prog.id === "durunuri" || prog.id === "living-loan")) gate = gate.concat(["현재 근로 중인지"]);
     if (prog.id === "senior-job") gate = gate.concat(["선발(모집)되면 지급되는 활동비"]);
     if (res.dualNote) gate = gate.concat(["배우자 소득이 300만원 이상이면 맞벌이 기준(4,400만원) 적용"]);
-    res.gaps = (res.gaps || []).concat(gate);
+    var seen = {};
+    res.gaps = (res.gaps || []).concat(gate).filter(function (g) {
+      if (seen[g]) return false;
+      seen[g] = 1;
+      return true;
+    });
     if (res.gaps.length) res.status = "check";
     if (res.near) res.status = "near";
     return res;
@@ -501,7 +506,7 @@
   }
 
   function isSummed(r) {
-    return r.prog.bucket === "cash" && r.amt.sum && !r.conditional && !r.uncertain &&
+    return r.prog.bucket === "cash" && r.amt.sum && r.prog.sumCash && !r.conditional && !r.uncertain &&
       r.prog.apply !== "closed" && !isAnnual(r);
   }
   function isAnnual(r) {
