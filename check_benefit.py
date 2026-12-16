@@ -154,8 +154,14 @@ def set_profile(page, *, type_label=None, age=None, income=None, house=None, chi
 
 
 def main() -> int:
-    live = "--live" in sys.argv
-    url = "https://benefit.pickteller.com/" if live else f"http://127.0.0.1:{PORT}/index.html"
+    live = "--live" in sys.argv or "--domain" in sys.argv
+    if "--domain" in sys.argv:
+        url = "https://benefit.pickteller.com/"
+    elif live:
+        url = "https://hjj33776-lgtm.github.io/benefit-lens/"   # Pages 라이브
+    else:
+        url = f"http://127.0.0.1:{PORT}/index.html"
+    origin = url.rsplit("/", 1)[0] if url.endswith("/") else url
     server = None if live else serve(ROOT, PORT)
 
     with sync_playwright() as pw:
@@ -169,7 +175,7 @@ def main() -> int:
         page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("requestfailed", lambda r: failed.append(r.url))
-        page.on("request", lambda r: ext.append(r.url) if not r.url.startswith(("http://127.0.0.1", "https://benefit.pickteller.com")) else None)
+        page.on("request", lambda r: ext.append(r.url) if not r.url.startswith(("http://127.0.0.1", "https://benefit.pickteller.com", "https://hjj33776-lgtm.github.io")) else None)
         page.goto(url + "?v=" + str(int(time.time())), wait_until="load")
         page.wait_for_timeout(900)
 
