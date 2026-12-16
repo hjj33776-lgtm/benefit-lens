@@ -11,7 +11,7 @@
   var man = function (n) { return Math.round(n / 10000); };
 
   /* ── 입력 상태 ───────────────────────────────────────────── */
-  var DEFAULT = { type: "worker", age: 32, income: 250, household: "single", size: 1, region: "metro", child: "", kids: 1 };
+  var DEFAULT = { type: "worker", age: 32, income: 250, my: 0, household: "single", size: 1, region: "metro", child: "", kids: 1 };
   var S = Object.assign({}, DEFAULT);
 
   var INCOME_STEPS = [
@@ -49,7 +49,9 @@
     var size = Math.min(7, Math.max(1, S.size));
     var median = D.median[size];
     var monthly = S.income * 10000;
+    var own = (S.my > 0 ? S.my : S.income) * 10000;
     return {
+      own: own,
       size: size,
       median: median,
       monthly: monthly,
@@ -82,7 +84,7 @@
     "youth-savings": function () { return ["소득인정액(재산 환산)", "근로활동 지속"]; },
     "kua": function (c) {
       var g = ["재산 4억원(청년 5억원) 이하", "최근 2년 취업경험 100일", "구직급여 수급 이력", "실제 미취업 상태"];
-      if (c.monthly / 10000 > 153.8543) g.push("본인 월소득 153만 8,543원 초과 시 참여 불가");
+      if (c.own / 10000 > 153.8543) g.push("본인 월소득 153만 8,543원 초과 시 참여 불가");
       return g;
     },
     "youth-rent": function () { return ["원가구 소득·재산", "무주택·임대차 요건"]; },
@@ -233,10 +235,10 @@
       if (c.pct > lim) { res.status = "out"; res.reason = "가구 소득 중위 " + Math.round(c.pct) + "% > 기준 " + lim + "%"; return res; }
       if (c.pct > lim * 0.9) res.near = true;
     } else if (basis === "personalAnnual") {
-      if (c.annual > prog.incomeMax) { res.status = "out"; res.reason = "연소득 " + won(man(c.annual)) + "만원 > 기준 " + won(man(prog.incomeMax)) + "만원"; return res; }
+      if (c.own > prog.incomeMax) { res.status = "out"; res.reason = "본인 연소득 " + won(man(c.own)) + "만원 > 기준 " + won(man(prog.incomeMax)) + "만원"; return res; }
     } else if (basis === "personalMonthly") {
       var cap = prog.id === "durunuri" ? 270 : 268;
-      var mm = c.monthly / 10000;
+      var mm = c.own / 10000;
       if (mm >= cap) { res.status = "out"; res.reason = "월 소득 " + won(mm) + "만원 ≥ 기준 " + cap + "만원"; return res; }
     }
 
@@ -298,7 +300,7 @@
     }, "type");
 
     var inc = document.getElementById("income");
-    inc.value = S.income;
+    if (document.activeElement !== inc) inc.value = S.income;
     chipRow(document.getElementById("pick-income"), INCOME_STEPS.map(function (s) {
       return { v: s.v, label: s.label, desc: s.desc };
     }), S.income, function (v) { S.income = v; renderInputs(); render(); });
@@ -313,6 +315,15 @@
       if ((v === "family" || v === "oneparent") && !S.child) S.child = "a35";
       syncHouse(); renderInputs(); render();
     });
+
+    var mw = document.getElementById("my-wrap");
+    if (mw) {
+      mw.hidden = S.size <= 1;
+      if (!mw.hidden) {
+        var mi = document.getElementById("my-income");
+        if (document.activeElement !== mi) mi.value = S.my > 0 ? S.my : "";
+      }
+    }
 
     chipRow(document.getElementById("pick-region"), [
       { v: "metro", label: "수도권" }, { v: "nonmetro", label: "비수도권" }
@@ -359,13 +370,23 @@
   }
   function syncHouse() {
     var sel = document.getElementById("size");
-    var h = HOUSEHOLDS.filter(function (x) { return x.v === S.household; })[0];
-    var min = h ? h.size : 1;
-    Array.prototype.forEach.call(sel.options, function (o) {
-      o.disabled = parseInt(o.value, 10) < min;
-    });
-    if (S.size < min) S.size = min;
-    sel.value = String(S.size);
+    var fixed = {
+      single: 1,
+      couple: 2,
+      oneparent: 1 + (S.kids || 1),
+      family: 2 + (S.kids || 1)
+    }[S.household];
+    if (fixed != null) {
+      var lock = S.household === "single" || S.household === "couple";
+      if (lock || S.size < fixed) S.size = Math.min(7, fixed);
+      Array.prototype.forEach.call(sel.options, function (o) {
+        o.disabled = parseInt(o.value, 10) < fixed;
+      });
+      sel.value = String(S.size);
+      sel.disabled = lock;
+    } else {
+      sel.disabled = false;
+    }
   }
 
   var FILTER = "all";
@@ -402,8 +423,8 @@
     var basisTxt = {
       householdAnnual: "가구 연 총소득 기준",
       median: "가구 중위소득 " + (p.id === "kua" ? (calc().youth ? "120% (청년)" : "60%") : "%") + " 기준",
-      personalAnnual: calc().size > 1 ? "본인 연소득 기준(가구 합계로 추정)" : "본인 연소득 기준",
-      personalMonthly: calc().size > 1 ? "본인 월소득 기준(가구 합계로 추정)" : "본인 월소득 기준",
+      personalAnnual: "본인 연소득 기준",
+      personalMonthly: "본인 월소득 기준",
       none: "소득 기준 없음"
     }[p.incomeBasis] || "";
     return '' +
@@ -606,8 +627,18 @@
     inc.addEventListener("change", function () {
       var v = parseInt(String(inc.value).replace(/[^0-9]/g, ""), 10);
       S.income = isNaN(v) ? DEFAULT.income : Math.min(3000, v);
-      renderInputs(); render();
+      inc.value = S.income;
+      render();
     });
+
+    var my = document.getElementById("my-income");
+    if (my) {
+      my.addEventListener("input", function () {
+        var v = parseInt(String(my.value).replace(/[^0-9]/g, ""), 10);
+        S.my = isNaN(v) ? 0 : Math.min(3000, v);
+        render();
+      });
+    }
 
     var size = document.getElementById("size");
     size.addEventListener("change", function () {

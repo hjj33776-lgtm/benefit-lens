@@ -143,7 +143,7 @@ def set_profile(page, *, type_label=None, age=None, income=None, house=None, chi
         pick(page, kids, "pick-kids")
     if region:
         pick(page, region, "pick-region")
-    if size:
+    if size and not page.eval_on_selector("#size", "e => e.disabled"):
         page.select_option("#size", str(size))
         page.wait_for_timeout(70)
     if income:
@@ -306,13 +306,44 @@ def main() -> int:
         st = page.evaluate(STATE_JS)
         ok("정확 소득 입력 반영", "330" in st["median"], st["median"])
 
+        # ── 9-1. 가구원 수 자동·본인 소득 ─────────────────────
+        set_profile(page, house="1인 가구")
+        page.wait_for_timeout(120)
+        ok("1인 가구: 가구원 수 고정", page.eval_on_selector("#size", "e => e.value + '/' + e.disabled") == "1/true",
+           page.eval_on_selector("#size", "e => e.value + '/' + e.disabled"))
+        set_profile(page, house="자녀 있음", child="3~5세", kids="2명")
+        page.wait_for_timeout(150)
+        ok("자녀 2명 가구: 가구원 수 자동 4", page.eval_on_selector("#size", "e => e.value") == "4",
+           page.eval_on_selector("#size", "e => e.value"))
+        ok("내 소득 입력 노출(2인 이상)", page.is_visible("#my-income"))
+        page.fill("#my-income", "180")
+        page.wait_for_timeout(200)
+        st = page.evaluate(STATE_JS)
+        ok("내 소득 반영(두루누리 판정)", any("두루누리" in c["name"] for c in st["cards"]), str([c["name"] for c in st["cards"]]))
+        page.fill("#my-income", "400")
+        page.wait_for_timeout(200)
+        st = page.evaluate(STATE_JS)
+        ok("내 소득 400만이면 두루누리 제외", any("두루누리" in o for o in st["out"]), str(st["out"])[:120])
+        page.click("#reset")
+        page.wait_for_timeout(200)
+
         # ── 9-2. 서류 체크리스트·D-day ───────────────────────
         page.click('[data-filter="all"]')
         page.wait_for_timeout(120)
         docs_n = page.eval_on_selector_all("#cards .docs li", "els => els.length")
         ok("카드 서류 체크리스트 렌더", docs_n >= 12, str(docs_n))
         ok("서류 제목 노출", "챙길 서류" in page.evaluate("() => document.getElementById('cards').textContent"))
-        ok("D-day 표시", page.locator("#cards .dd").count() >= 1, str(page.locator("#cards .dd").count()))
+        set_profile(page, type_label="시니어·돌봄가구", age=67, income="100만 미만", house="1인 가구")
+        page.wait_for_timeout(250)
+        ok("D-day 표시(문화누리 접수 마감)", page.locator("#cards .dd").count() >= 1,
+           page.inner_text("#cards")[:80])
+        ok("소득 입력 후 칩 클릭이 먹힘", page.evaluate("""async () => {
+          const inc = document.getElementById('income');
+          inc.focus(); inc.value = '320'; inc.dispatchEvent(new Event('input', {bubbles:true}));
+          document.querySelectorAll('#pick-house .pick')[0].click();
+          await new Promise(r => setTimeout(r, 150));
+          return document.querySelectorAll('#pick-house .pick.on')[0].textContent.trim() === '1인 가구';
+        }"""))
 
         # ── 9-3. A4 요약 ─────────────────────────────────────
         page.click("#print-btn")
