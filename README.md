@@ -2,7 +2,8 @@
 
 2026년 정부지원금·복지혜택을 **대상 유형 · 나이 · 가구 소득** 세 가지로 판독해, 지금 신청할 수 있는 항목과 예상 금액·신청처·마감·1차 출처를 보여 주는 **0원 정적 웹도구**입니다.
 
-- 라이브: https://benefit.pickteller.com/ (GitHub Pages: https://hjj33776-lgtm.github.io/benefit-lens/)
+- 라이브: **https://benefit.pickteller.com/** (구 GitHub Pages 주소는 새 도메인으로 301)
+- 검색콘솔: 2026-12-16 등록·sitemap 제출·색인 요청 완료
 - 운영: Pickteller Labs (딸깍공방 11번째 도구)
 - 서버 없음 · DB 없음 · 입력값 전송/저장 0 (브라우저 메모리에서만 계산) · 쿠키·분석 도구 없음
 - 외부 요청은 Pretendard 웹폰트 CDN 1건뿐
@@ -57,7 +58,7 @@ python3 check_benefit.py --live     # 라이브 검증
 ## 배포
 
 - 저장소 `hjj33776-lgtm/benefit-lens`, `main` 루트, GitHub Pages(branch/main root).
-- 커스텀 도메인 `benefit.pickteller.com`은 카페24 별칭(CNAME) 추가 + 2단계 SMS 인증이 필요해 대표님 확인 후 연결합니다(CNAME 파일은 연결 시 추가).
+- 커스텀 도메인 `benefit.pickteller.com` **연결 완료**(2026-12-16): 카페24 별칭 CNAME `benefit` → `hjj33776-lgtm.github.io`, `CNAME` 파일, Pages TLS 자동 발급, Enforce HTTPS(http→https 301). 구 github.io 주소는 새 도메인으로 301.
 
 ## 문의·오류 신고
 
