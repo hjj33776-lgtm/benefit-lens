@@ -27,6 +27,7 @@ TOOLS = [
     ("saju", "팔자나침반", "https://saju.pickteller.com/"),
     ("vitals", "건강계기판", "https://vitals.pickteller.com/"),
     ("imo", "이모딱지", "https://imo.pickteller.com/"),
+    ("exit", "퇴사나침반", "https://exit.pickteller.com/"),
 ]
 HERE = "lens"
 
