@@ -360,7 +360,8 @@ footer{margin-top:46px;background:linear-gradient(158deg,#1A1411,#0A0705);color:
   .pf-family .pf-txt i{font-size:7.8px;letter-spacing:0}
   .pf-family .pf-txt b{font-size:11px}
 }
-/* 18칩: 2·3·6·9열이라 모든 폭에서 마지막 줄이 정확히 나뉜다 */
+/* 19칩: 18개 도구는 2·3·6·9열에 꽉 차고, 마지막 허브 칩은 한 줄 전체를 채운다 */
+.pf-family>.pf-tool:last-child:nth-child(odd){grid-column:1/-1!important;justify-content:center!important;align-items:center!important}
 @media (max-width:599px){.pf-family .pf-txt i{font-size:8.6px;letter-spacing:.02em}}
 
 @media (max-width:1080px){

@@ -30,6 +30,7 @@ TOOLS = [
     ("exit", "퇴사나침반", "https://exit.pickteller.com/"),
     ("lighthouse", "간병등대", "https://lighthouse.pickteller.com/"),
     ("jeonse", "전세문턱", "https://jeonse.pickteller.com/"),
+    ("customs", "직구통관체크", "https://customs.pickteller.com/"),
     ("hub", "딸깍공방", "https://pickteller.com/"),
 ]
 HERE = "lens"
