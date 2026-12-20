@@ -28,6 +28,9 @@ TOOLS = [
     ("vitals", "건강계기판", "https://vitals.pickteller.com/"),
     ("imo", "이모딱지", "https://imo.pickteller.com/"),
     ("exit", "퇴사나침반", "https://exit.pickteller.com/"),
+    ("lighthouse", "간병등대", "https://lighthouse.pickteller.com/"),
+    ("jeonse", "전세문턱", "https://jeonse.pickteller.com/"),
+    ("hub", "딸깍공방", "https://pickteller.com/"),
 ]
 HERE = "lens"
 
