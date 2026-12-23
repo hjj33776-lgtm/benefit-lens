@@ -32,6 +32,7 @@ TOOLS = [
     ("jeonse", "전세문턱", "https://jeonse.pickteller.com/"),
     ("customs", "직구통관체크", "https://customs.pickteller.com/"),
     ("rental", "보편문턱", "https://rental.pickteller.com/"),
+    ("alba", "알바보험돋보기", "https://alba.pickteller.com/"),
     ("hub", "딸깍공방", "https://pickteller.com/"),
 ]
 HERE = "lens"
