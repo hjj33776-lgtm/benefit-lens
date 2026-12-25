@@ -33,6 +33,7 @@ TOOLS = [
     ("customs", "직구통관체크", "https://customs.pickteller.com/"),
     ("rental", "보편문턱", "https://rental.pickteller.com/"),
     ("alba", "알바보험돋보기", "https://alba.pickteller.com/"),
+    ("relocate", "이전수당", "https://move.pickteller.com/"),
     ("hub", "딸깍공방", "https://pickteller.com/"),
 ]
 HERE = "lens"
