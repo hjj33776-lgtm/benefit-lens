@@ -431,7 +431,7 @@ def main() -> int:
         ok("JSON-LD 2개", html.count("application/ld+json") == 2)
         ok("면책 문구", "사전 자가진단" in html and "공식 서비스가 아닙니다" in html)
         ok("개인정보 0 문구", "저장·전송·쿠키 없음" in html or "서버로 보내지 않습니다" in html)
-        ok("패밀리 칩 22개", page.locator(".pf-family .pf-tool").count() == 22, str(page.locator(".pf-family .pf-tool").count()))
+        ok("패밀리 칩 23개", page.locator(".pf-family .pf-tool").count() == 23, str(page.locator(".pf-family .pf-tool").count()))
         ok("현재 칩 표시", page.locator(".pf-family .pf-tool.is-here").count() == 1)
         page.close()
 

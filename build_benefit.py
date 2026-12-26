@@ -34,6 +34,7 @@ TOOLS = [
     ("rental", "보편문턱", "https://rental.pickteller.com/"),
     ("alba", "알바보험돋보기", "https://alba.pickteller.com/"),
     ("relocate", "이전수당", "https://move.pickteller.com/"),
+    ("implant", "임플란트 문턱", "https://implant.pickteller.com/"),
     ("hub", "딸깍공방", "https://pickteller.com/"),
 ]
 HERE = "lens"
